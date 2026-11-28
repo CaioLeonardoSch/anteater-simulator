@@ -41,6 +41,19 @@ extends Node
 ##   --hats                       chapéu de Natal em uma formiga a cada 20
 ##   --stats                      imprime FPS e estatísticas de render a cada segundo
 ##   --counter=a|b|c              esboço do canto esquerdo (medalhão e pontos), só para prints
+## Medição (teste de peso, docs/teste-de-peso.md):
+##   --render-size=3440x1440      desenha o jogo nesse tamanho, qualquer que seja a janela
+##                                (mede e captura como num monitor desse tamanho)
+##   --volta=arquivo.csv          volta de medição: vai a cada lugar, espera --esperar=3 s,
+##                                anota --anotar=20 s e acrescenta uma linha por lugar no CSV;
+##                                fecha no fim. processo e física: o pior tempo de cada
+##                                segundo (como no F3), na média dos 20 s
+##   --lugares=nome@x,z,rumo,incl|...  os lugares da volta (sem isso, os três da clareira);
+##                                "caverna" sem pose = onde o jogo começa; "+lamber" no fim
+##                                do nome = lambe sem parar
+##   --rotulo=texto               coluna livre do CSV (ex.: media, dia-a-dia)
+##   --fotos=pasta/prefixo        uma captura de cada lugar (prefixo-lugar.jpg, metade do tamanho)
+##   --jogar=SEG                  no menu, clica em Jogar depois de SEG s e mede até dar para andar
 
 var args: Dictionary = {}
 var start_mode: String = ""
@@ -55,6 +68,28 @@ var _stats := false
 var _time := 0.0
 var _stat_timer := 0.0
 var _frames := 0
+## A volta de medição está rodando (o jogo não pausa ao perder o foco).
+var measuring := false
+
+## Os três lugares da clareira (passo 1 do teste de peso): a caverna do começo,
+## o meio (olhando o ninho do centro) e entre o ninho da rainha e a saída.
+const ROUTE_CLAREIRA := "caverna|meio@2,8,0,-7|saida@-20,6,-51,-7"
+const MAIN_LOADING := 0
+const MAIN_MENU := 1
+const MAIN_PLAYING := 2
+var _route: Array = []
+var _route_i := -1
+var _route_t := 0.0
+var _route_rec := false
+var _rec: Dictionary = {}
+var _wait := 3.0
+var _rec_len := 20.0
+var _boot_logged := false
+var _jogar_at := -1.0
+var _menu_t := 0.0
+var _jogar_t0 := 0
+var _after_play := 0.0
+var _after_play_worst := 0.0
 
 
 func _ready() -> void:
@@ -86,9 +121,31 @@ func _ready() -> void:
 			Engine.max_physics_steps_per_frame = 64
 	if args.has("captures"):
 		for item in String(args.captures).split(","):
-			var parts := item.split(":")
+			# Só o primeiro ":" separa (o caminho pode ter "E:/...").
+			var parts := item.split(":", true, 1)
 			if parts.size() == 2:
 				_captures.append([float(parts[0]), parts[1]])
+	if args.has("render-size"):
+		var wh := String(args["render-size"]).split("x")
+		if wh.size() == 2:
+			var win := get_window()
+			win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+			win.content_scale_size = Vector2i(int(wh[0]), int(wh[1]))
+			win.content_scale_factor = 1.0
+	if args.has("volta"):
+		measuring = true
+		_wait = float(args.get("esperar", "3"))
+		_rec_len = float(args.get("anotar", "20"))
+		for item in String(args.get("lugares", ROUTE_CLAREIRA)).split("|", false):
+			var at := String(item).split("@")
+			var spot := {"name": at[0].trim_suffix("+lamber"), "lick": at[0].ends_with("+lamber"),
+				"pose": PackedFloat32Array()}
+			if at.size() > 1:
+				for v in at[1].split(","):
+					spot.pose.append(float(v))
+			_route.append(spot)
+	_jogar_at = float(args.get("jogar", "-1"))
 	_quit_when_done = args.has("quit")
 	_quit_after = float(args.get("quit-after", "-1"))
 	_stats = args.has("stats")
@@ -119,6 +176,7 @@ func _process(delta: float) -> void:
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 			_stat_timer = 0.0
+	_measure(real_dt)
 	while not _captures.is_empty() and _time >= float(_captures[0][0]):
 		var c: Array = _captures.pop_front()
 		_capture(String(c[1]))
@@ -128,10 +186,138 @@ func _process(delta: float) -> void:
 		Sfx.quit_game()
 
 
-func _capture(path: String) -> void:
+func _capture(path: String, half := false) -> void:
 	var img := get_viewport().get_texture().get_image()
 	if img == null:
 		push_warning("[DevTools] sem imagem para capturar")
 		return
+	if half:
+		img.resize(img.get_width() / 2, img.get_height() / 2, Image.INTERPOLATE_LANCZOS)
 	var err := img.save_jpg(path, 0.9) if path.ends_with(".jpg") else img.save_png(path)
 	print("[DevTools] captura salva: ", path, " (", err, ") ", img.get_size())
+
+
+# ------------------------------------------------------------ Medição
+
+## Tempo para abrir, clique em Jogar (--jogar) e a volta de medição (--volta).
+func _measure(real_dt: float) -> void:
+	var main := get_tree().current_scene
+	if main == null or main.get("state") == null:
+		return
+	var state: int = main.state
+	if not _boot_logged and state != MAIN_LOADING:
+		_boot_logged = true
+		print("[tempo] mundo pronto: %d ms desde que o jogo abriu; memória %.0f MB, vídeo %.0f MB" % [
+			Time.get_ticks_msec(), OS.get_static_memory_usage() / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	if _jogar_at >= 0.0 and state == MAIN_MENU:
+		_menu_t += real_dt
+		if _menu_t >= _jogar_at:
+			_jogar_at = -1.0
+			_jogar_t0 = Time.get_ticks_usec()
+			main._on_play_pressed()
+	if _jogar_t0 > 0 and state == MAIN_PLAYING:
+		print("[tempo] Jogar -> andar: %.0f ms" % ((Time.get_ticks_usec() - _jogar_t0) / 1000.0))
+		_jogar_t0 = 0
+		_after_play = 3.0
+		_after_play_worst = 0.0
+	elif _after_play > 0.0:
+		_after_play -= real_dt
+		_after_play_worst = maxf(_after_play_worst, real_dt * 1000.0)
+		if _after_play <= 0.0:
+			print("[tempo] pior quadro nos 3 s depois de Jogar: %.1f ms" % _after_play_worst)
+	if not measuring or state != MAIN_PLAYING or _jogar_t0 > 0 or _jogar_at >= 0.0:
+		return
+	var vp := get_viewport().get_viewport_rid()
+	if _route_i < 0:
+		_next_spot(main, vp)
+		return
+	var spot: Dictionary = _route[_route_i]
+	if spot.lick:
+		main.player._lick_click = 0.3
+	_route_t += real_dt
+	if not _route_rec:
+		if _route_t >= _wait:
+			_route_rec = true
+			_route_t = 0.0
+			_rec = {"ms": PackedFloat32Array(), "gpu": 0.0, "cpu": 0.0, "proc": 0.0, "phys": 0.0,
+				"prims": 0.0, "draws": 0.0}
+		return
+	_rec.ms.append(real_dt * 1000.0)
+	_rec.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	_rec.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+	_rec.proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_rec.phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	_rec.prims += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	_rec.draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	if _route_t >= _rec_len:
+		_write_spot(main, spot)
+		_next_spot(main, vp)
+
+
+func _next_spot(main: Node, vp: RID) -> void:
+	_route_i += 1
+	_route_t = 0.0
+	_route_rec = false
+	if _route_i >= _route.size():
+		measuring = false
+		print("[volta] fim")
+		Sfx.quit_game()
+		return
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var spot: Dictionary = _route[_route_i]
+	var player = main.player
+	if spot.pose.size() >= 4:
+		player.place_at(Vector2(spot.pose[0], spot.pose[1]), deg_to_rad(spot.pose[2]))
+		player.pitch = deg_to_rad(spot.pose[3])
+	else:
+		player.place_at(main.world.player_start, main.world.player_start_yaw)
+	print("[volta] lugar ", spot.name)
+
+
+func _write_spot(main: Node, spot: Dictionary) -> void:
+	var ms: PackedFloat32Array = _rec.ms
+	var n := ms.size()
+	if n == 0:
+		return
+	var total := 0.0
+	for v in ms:
+		total += v
+	var sorted := ms.duplicate()
+	sorted.sort()
+	var median: float = sorted[n / 2]
+	var p99: float = sorted[mini(int(n * 0.99), n - 1)]
+	var hitches := 0
+	for v in ms:
+		if v >= maxf(median * 3.0, 20.0):
+			hitches += 1
+	var swarm = main.swarm
+	var alive: int = swarm.alive_count + swarm.field.alive_total()
+	var size := get_viewport().get_visible_rect().size
+	var row := [
+		Time.get_datetime_string_from_system(false, true), String(args.get("rotulo", "")), spot.name,
+		Settings.QUALITY_NAMES[Settings.graphics_quality], "%dx%d" % [size.x, size.y],
+		"%.2f" % Settings.render_scale, Settings.AA_NAMES[Settings.antialiasing],
+		"%.1f" % (n * 1000.0 / total), "%.1f" % (1000.0 / p99), "%.1f" % sorted[n - 1], str(hitches),
+		"%.2f" % (_rec.gpu / n), "%.2f" % (_rec.cpu / n), "%.2f" % (_rec.proc / n), "%.2f" % (_rec.phys / n),
+		"%d" % int(_rec.prims / n), "%d" % int(_rec.draws / n), str(alive),
+		"%.0f" % (OS.get_static_memory_usage() / 1048576.0),
+		"%.0f" % (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), str(n)]
+	var line := ";".join(row.map(func(v): return str(v)))
+	var path := String(args.volta)
+	var exists := FileAccess.file_exists(path)
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if exists else FileAccess.WRITE)
+	if f == null:
+		push_warning("[volta] não abriu " + path)
+	else:
+		if exists:
+			f.seek_end()
+		else:
+			f.store_line("data;rotulo;lugar;preset;resolucao;escala_3d;antisserrilhado;fps_medio;fps_1pct;"
+				+ "pior_quadro_ms;travadas;placa_ms;cpu_desenho_ms;processo_pior_ms;fisica_pior_ms;triangulos;"
+				+ "chamadas;formigas_vivas;memoria_mb;video_mb;quadros")
+		f.store_line(line)
+		f.close()
+	print("[volta] ", line)
+	if args.has("fotos"):
+		_capture("%s-%s.jpg" % [String(args.fotos), spot.name], true)

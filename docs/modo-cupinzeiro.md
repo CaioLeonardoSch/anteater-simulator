@@ -270,6 +270,11 @@ fácil demais, mais degraus de força são uma das saídas para depois.
   pontos, uns 37 mil insetos, mais os três nós novos. Com 300 mil, a árvore
   acaba com uns 12% a 14% comidos. O teste anota quando isso acontece e se
   incomoda (seção 4).
+- **Conferido no jogo em 28/11/2026** (`game_state.gd`, passo 2 do teste de
+  peso): os 43 nós somam 79 cliques e 4 190 pontos; sem os presentes e a
+  Escalada, 3 685. O cadeado de "Área 2" trava 19 cliques (2 125 pontos), de
+  40 a 300 cada. 10 insetos por ponto e 20 pontos por ninho limpo. Tudo bate
+  com esta seção; nada foi corrigido.
 
 ### 7.7 Os ninhos (estimativas, para 300 mil)
 

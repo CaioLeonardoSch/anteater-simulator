@@ -30,9 +30,10 @@ contas feitas aqui, sem medir.
 - **Na tela, cada inseto é um só**, como hoje. Só o que está fora da tela ou
   longe vira número ou desenho simples, como as moradoras das câmaras fechadas
   e as formigas de longe já são hoje.
-- **Um aviso, para o teste confirmar**: a árvore inteira de hoje custa 4 190
-  pontos (uns 42 mil insetos). Com 300 mil, dá para comprar tudo com uns 14%
-  comidos, e a força máxima chega cedo. Pelas minhas contas, 300 mil insetos
+- **Um aviso, para o teste confirmar**: somando todos os cliques, a árvore de
+  hoje custa 4 190 pontos; tirando os presentes e a Escalada, o jogador paga
+  3 685, uns 37 mil insetos. Com 300 mil, dá para comprar tudo com uns 12% a
+  14% comidos (contando os três nós novos), e a força máxima chega cedo. Pelas minhas contas, 300 mil insetos
   duram umas **2 a 3 horas** com a economia de hoje, abaixo das 4 a 6 horas
   desejadas (estimativa). O Caio decidiu testar assim e decidir depois.
 - **A ordem**: o menu com os dois modos, o teste de peso, uma fatia jogável
@@ -180,7 +181,7 @@ terra. Dão um motivo para a mata ser densa e para haver cupinzeiros em volta
 do gigante.
 
 **Por que dá 2h30 e não 4 a 6 horas** (estimativa): com a economia de hoje,
-a árvore inteira se compra com uns 42 mil insetos, e a língua chega ao
+a árvore inteira se compra com uns 40 mil insetos, e a língua chega ao
 máximo dela (40 insetos por lambida, 4,4 lambidas por segundo) ainda na mata.
 Daí em diante o tamanduá come o resto no mesmo ritmo. O teste mostra se é
 isso mesmo; as saídas (mais insetos, se o peso deixar, ou outra economia)
@@ -263,9 +264,12 @@ fácil demais, mais degraus de força são uma das saídas para depois.
 - **Os preços dos três nós novos** seguem o estilo dos de hoje (os níveis de
   "Área 2" custam de 40 a 300 por clique). A proposta vem na B0, para o Caio
   aprovar.
-- **O aviso**: somando todos os cliques, a árvore de hoje custa 4 190 pontos,
-  uns 42 mil insetos. Com 300 mil, a árvore acaba com uns 14% comidos. O
-  teste anota quando isso acontece e se incomoda (seção 4).
+- **O aviso**: somando todos os cliques, a árvore de hoje custa 4 190 pontos.
+  Os presentes (Farejar 25, Cavar fundo 1 60 e Cavar fundo 2 120) não se
+  pagam, e a Escalada (300) sai do modo Cupinzeiro: o jogador paga 3 685
+  pontos, uns 37 mil insetos, mais os três nós novos. Com 300 mil, a árvore
+  acaba com uns 12% a 14% comidos. O teste anota quando isso acontece e se
+  incomoda (seção 4).
 
 ### 7.7 Os ninhos (estimativas, para 300 mil)
 
@@ -463,8 +467,9 @@ P = alguns dias de sessões; M = 1 a 2 semanas; G = 3 semanas ou mais
   começar direto no Cupinzeiro (`--start=cupinzeiro`) e para escolher quantos
   insetos ele tem (`--insetos=300000`) são criadas na B1, junto com as de hoje
   (`--autoplay`, `--timescale`, `--botlog`, `--captures`, `--quit`, `--stats`).
-- **O teste de peso** precisa de placa de vídeo: o Caio roda no PC dele (a
-  versão para Windows sai pela automação do GitHub) e anota o F3.
+- **O teste de peso** precisa de placa de vídeo: roda numa sessão local do
+  Claude Code, no PC do Caio. O roteiro e o prompt para colar nela estão em
+  [`teste-de-peso.md`](teste-de-peso.md).
 - **O Clareira**: a mesma linha do bot de hoje, comparada com os
   `docs/dados/bot-marcos-*.csv`.
 - **Os registros** do bot vão para `docs/dados/bot-cupinzeiro-*.csv`, como
@@ -503,7 +508,7 @@ estatísticas que o jogo já mostra.
 | Assunto | O que decide | Quando |
 |---|---|---|
 | Quantos insetos (300 mil, 500 mil ou 1 milhão) | O teste de peso | B2 |
-| O que fazer quando a árvore acaba (uns 42 mil insetos) | A fatia jogável e o bot do jogo inteiro | B3 e B7 |
+| O que fazer quando a árvore acaba (uns 40 mil insetos) | A fatia jogável e o bot do jogo inteiro | B3 e B7 |
 | Se as 4 a 6 horas pedem mais insetos ou outra economia | O bot do jogo inteiro | B7 |
 | Se o cupinzeiro abre cedo demais (a Cavar fundo 1 chega nos primeiros minutos) | A fatia jogável | B3 |
 | Os preços e os marcos dos três nós novos | A proposta da B0, aprovada pelo Caio | B0 |

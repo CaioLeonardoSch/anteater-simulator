@@ -113,6 +113,10 @@ var _glow := Color(1.0, 0.75, 0.3)
 ## Faixa (no chão, ao quadrado) de cada camada de perto, já com a folga.
 var _sort_lo2 := PackedFloat32Array()
 var _sort_hi2 := PackedFloat32Array()
+## O chão grosso que a placa de vídeo lê (para o acerto fino do AntGround).
+var _height_img: Image
+## Montes cujo acerto fino falta refazer (no próximo quadro, todos de uma vez).
+var _refit := {}
 
 
 ## Monta tudo. `trail_counts[k]` = formigas na trilha k; `roams` = lista de
@@ -131,6 +135,7 @@ func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> 
 	var height_tex := _height_texture()
 	ground = AntGround.new()
 	ground.build(world)
+	ground.fit(world, _height_img, HEIGHT_SIZE)
 	for kind in 2:
 		var m := ShaderMaterial.new()
 		m.shader = FIELD_SHADER
@@ -168,9 +173,18 @@ func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> 
 func refresh_ground() -> void:
 	var trail_tex := _trail_texture()
 	var height_tex := _height_texture()
+	ground.fit(world, _height_img, HEIGHT_SIZE)
+	_refit.clear()
 	for mat in _mats + _scent_mats:
 		mat.set_shader_parameter("trail_tex", trail_tex)
 		mat.set_shader_parameter("height_tex", height_tex)
+
+
+## O monte `nest` (ou uma tampa dele) mudou: refaz a altura fina em volta dele
+## no próximo quadro (abrir várias câmaras de uma vez, ao carregar o jogo, faz
+## a conta uma vez só).
+func refit_nest(nest) -> void:
+	_refit[nest] = true
 
 
 func _trail_texture() -> ImageTexture:
@@ -194,6 +208,7 @@ func _height_texture() -> ImageTexture:
 			var wx := ((x + 0.5) / HEIGHT_RES - 0.5) * HEIGHT_SIZE
 			var wz := ((y + 0.5) / HEIGHT_RES - 0.5) * HEIGHT_SIZE
 			img.set_pixel(x, y, Color(world.ground_height(wx, wz), 0.0, 0.0))
+	_height_img = img
 	return ImageTexture.create_from_image(img)
 
 
@@ -329,6 +344,10 @@ func _finish_chunk(ch: Chunk, box: AABB) -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	if not _refit.is_empty() and ground != null:
+		for n in _refit:
+			ground.fit(world, _height_img, HEIGHT_SIZE, n)
+		_refit.clear()
 	for m in _mats:
 		m.set_shader_parameter("ant_time", time)
 		m.set_shader_parameter("ant_cam", cam)

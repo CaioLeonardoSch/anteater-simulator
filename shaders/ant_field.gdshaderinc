@@ -101,7 +101,9 @@ int field_climb(vec2 raw, out vec3 p, out vec3 side, out float lift) {
 // x raio, y altura do morrinho da tampa (> 0) ou da terra tirada em volta da
 // câmara aberta (< 0), z raio do buraco do meio, w altura da beirada dele (em
 // raios do buraco). Tudo 0 = nada (trilhas). A formiga sobe na tampa e, no
-// buraco, afunda até sumir (ant_field.gd faz a mesma conta).
+// buraco, afunda até sumir. A tampa fechada (morrinho e beirada) já vem no
+// props_tex (AntGround.fit): aqui fica só o afundar no buraco. O jogo soma
+// tudo (AntField.home_lift), porque o chão dele não tem a tampa.
 const float HOLE_SINK = 0.2;
 const float HOLE_SPREAD = 3.2;
 
@@ -109,14 +111,14 @@ float field_home(vec4 ic, vec2 off) {
 	float d = length(off);
 	float t = d / ic.x;
 	float h = 0.0;
-	if (ic.y > 0.0) {
-		h = ic.y * pow(max(1.0 - t * t, 0.0), 1.4);
-	} else if (ic.y < 0.0) {
+	if (ic.y < 0.0) {
 		h = -ic.y * exp(-pow((t - 1.07) / 0.15, 2.0));
 	}
 	if (ic.z > 0.0) {
 		float q = d / ic.z;
-		h += ic.z * ic.w * exp(-(q - 1.5) * (q - 1.5)) * (1.0 - smoothstep(HOLE_SPREAD * 0.71, HOLE_SPREAD, q));
+		if (ic.y <= 0.0) {
+			h += ic.z * ic.w * exp(-(q - 1.5) * (q - 1.5)) * (1.0 - smoothstep(HOLE_SPREAD * 0.71, HOLE_SPREAD, q));
+		}
 		h -= HOLE_SINK * (1.0 - smoothstep(0.0, 1.3, q));
 	}
 	return h;

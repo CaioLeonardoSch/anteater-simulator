@@ -78,7 +78,7 @@ func _run_rows() -> Array:
 			skills += GameState.rank(u.id)
 	return [
 		["Tempo de jogo", GameState.format_time(GameState.elapsed)],
-		["Insetos comidos", "%s de %s" % [_n(GameState.ants_eaten), _n(GameState.GOAL)]],
+		["Insetos comidos", "%s de %s" % [_n(GameState.ants_eaten), _n(GameState.goal)]],
 		["Ninhos limpos", "%d de %d" % [colony.nests_cleaned(), world.nests.size()]],
 		["Câmaras abertas", "%d de %d" % [opened, chambers]],
 		["Rainhas comidas", "%d de %d" % [GameState.queens_eaten, queens]],

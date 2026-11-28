@@ -35,9 +35,10 @@ const SHADOW_LODS := [2, 3]
 const DRAW_DIST := 95.0
 ## Números por formiga no buffer da MultiMesh (12 da transformação, 4 da cor, 4 extras).
 const STRIDE := 20
-## Mapa de alturas do chão para as formigas que passeiam.
-const HEIGHT_RES := 256
-const HEIGHT_SIZE := 160.0
+## Mapa de alturas do chão para as formigas que passeiam: texels por lado e lado
+## (m); vêm da área (AreaConfig.field_height_res e field_height_size), em build.
+var height_res: int
+var height_size: float
 const WORKER_SIZE := 0.15
 const TRAIL_SPEED := 0.7
 ## Igual à da trilha.
@@ -128,6 +129,8 @@ var _refit := {}
 ## {code, home: Vector2, reach: float, count: int}.
 func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> void:
 	world = w
+	height_size = w.area.field_height_size
+	height_res = w.area.field_height_res
 	for lod in LOD_BANDS.size():
 		_meshes.append(AntMeshBuilder.build("worker", lod))
 	# A distância de verdade (3D) fica entre a do chão (h) e raiz(h² + dy²).
@@ -140,7 +143,7 @@ func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> 
 	var height_tex := _height_texture()
 	ground = AntGround.new()
 	ground.build(world)
-	ground.fit(world, _height_img, HEIGHT_SIZE)
+	ground.fit(world, _height_img, height_size)
 	for kind in 2:
 		var m := ShaderMaterial.new()
 		m.shader = FIELD_SHADER
@@ -150,9 +153,9 @@ func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> 
 			mat.set_shader_parameter("field_kind", kind)
 			mat.set_shader_parameter("trail_tex", trail_tex)
 			mat.set_shader_parameter("height_tex", height_tex)
-			mat.set_shader_parameter("height_size", HEIGHT_SIZE)
+			mat.set_shader_parameter("height_size", height_size)
 			mat.set_shader_parameter("props_tex", ground.texture)
-			mat.set_shader_parameter("props_size", AntGround.SIZE)
+			mat.set_shader_parameter("props_size", ground.size)
 			mat.set_shader_parameter("trunk_tex", ground.trunk_texture)
 			mat.set_shader_parameter("trunk_data", ground.trunk_data)
 			mat.set_shader_parameter("trail_step", TrailNetwork.STEP)
@@ -178,7 +181,7 @@ func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> 
 func refresh_ground() -> void:
 	var trail_tex := _trail_texture()
 	var height_tex := _height_texture()
-	ground.fit(world, _height_img, HEIGHT_SIZE)
+	ground.fit(world, _height_img, height_size)
 	_refit.clear()
 	for mat in _mats + _scent_mats:
 		mat.set_shader_parameter("trail_tex", trail_tex)
@@ -207,11 +210,11 @@ func _trail_texture() -> ImageTexture:
 
 
 func _height_texture() -> ImageTexture:
-	var img := Image.create(HEIGHT_RES, HEIGHT_RES, false, Image.FORMAT_RH)
-	for y in HEIGHT_RES:
-		for x in HEIGHT_RES:
-			var wx := ((x + 0.5) / HEIGHT_RES - 0.5) * HEIGHT_SIZE
-			var wz := ((y + 0.5) / HEIGHT_RES - 0.5) * HEIGHT_SIZE
+	var img := Image.create(height_res, height_res, false, Image.FORMAT_RH)
+	for y in height_res:
+		for x in height_res:
+			var wx := ((x + 0.5) / height_res - 0.5) * height_size
+			var wz := ((y + 0.5) / height_res - 0.5) * height_size
 			img.set_pixel(x, y, Color(world.ground_height(wx, wz), 0.0, 0.0))
 	_height_img = img
 	return ImageTexture.create_from_image(img)
@@ -352,7 +355,7 @@ func _process(delta: float) -> void:
 	time += delta
 	if not _refit.is_empty() and ground != null:
 		for n in _refit:
-			ground.fit(world, _height_img, HEIGHT_SIZE, n)
+			ground.fit(world, _height_img, height_size, n)
 		_refit.clear()
 	for m in _mats:
 		m.set_shader_parameter("ant_time", time)

@@ -6,8 +6,6 @@ extends Node3D
 const Props := preload("res://scripts/world/props.gd")
 
 const CHUNK := 16.0
-## Até onde vai o capim: a clareira e a passagem para a área 2.
-const EXTENT := 44.0
 ## Blocos com o centro além disto (m) usam a touceira leve. O capim de perto
 ## some aos ~26 m; o de longe vai até o fim da vista (64 m no Ultra).
 const LITE_NEAR := 14.0
@@ -48,13 +46,16 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 		{"density": 3.0 * density_mult, "mat": near_mat, "range": near_dist, "scale": 1.0, "lite": LITE_NEAR},
 	]
 	var flowers_per_chunk := int(CHUNK * CHUNK * 0.16 * density_mult)
-	var n := int(ceil(EXTENT * 2.0 / CHUNK))
+	# Até onde vai o capim (m do centro): vem da área (na área 1, a clareira e a
+	# passagem para a área 2).
+	var extent: float = terrain.area.grass_extent
+	var n := int(ceil(extent * 2.0 / CHUNK))
 	for cz in n:
 		for cx in n:
-			var x0 := -EXTENT + cx * CHUNK
-			var z0 := -EXTENT + cz * CHUNK
+			var x0 := -extent + cx * CHUNK
+			var z0 := -extent + cz * CHUNK
 			var center := Vector2(x0 + CHUNK * 0.5, z0 + CHUNK * 0.5)
-			if center.length() > EXTENT + CHUNK * 0.5:
+			if center.length() > extent + CHUNK * 0.5:
 				continue
 			for layer in layers:
 				var lists: Array = [[], [], []]
@@ -62,7 +63,7 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 				for _k in count:
 					var x := x0 + rng.randf() * CHUNK
 					var z := z0 + rng.randf() * CHUNK
-					if Vector2(x, z).length() > EXTENT:
+					if Vector2(x, z).length() > extent:
 						continue
 					var trail: float = terrain.mask_value(x, z, 0)
 					var clear: float = terrain.mask_value(x, z, 1)
@@ -94,7 +95,7 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 			for _k in flowers_per_chunk:
 				var x := x0 + rng.randf() * CHUNK
 				var z := z0 + rng.randf() * CHUNK
-				if Vector2(x, z).length() > EXTENT - 4.0:
+				if Vector2(x, z).length() > extent - 4.0:
 					continue
 				if terrain.mask_value(x, z, 0) > 0.15 or terrain.mask_value(x, z, 1) > 0.2 or terrain.mask_value(x, z, 2) > 0.3:
 					continue

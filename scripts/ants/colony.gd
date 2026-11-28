@@ -1,5 +1,5 @@
 extends Node
-## A colônia do Cerrado: GameState.GOAL formigas ao todo (cada rainha conta
+## A colônia do Cerrado: GameState.goal formigas ao todo (cada rainha conta
 ## como QUEEN_VALUE). Cada formigueiro reparte as suas em três partes:
 ## - forrageiras, que vão e voltam pelas trilhas sem parar;
 ## - passeadoras, que saem das câmaras do campo, dão uma volta e entram de novo;
@@ -19,10 +19,6 @@ const Nest := preload("res://scripts/world/nest.gd")
 const AntField := preload("res://scripts/ants/ant_field.gd")
 const QUEEN_VALUE := Nest.QUEEN_VALUE
 const CHAMBER_VISIBLE := 40
-## Parte das formigas de cada formigueiro nas trilhas e passeando pelo campo
-## (o resto mora nas câmaras).
-const TRAIL_SHARE := 0.2
-const ROAM_SHARE := 0.35
 ## Tanajuras em cada trilha (contam como formigas da trilha).
 const TANAJURAS_PER_TRAIL := 2
 ## Formigas na trilha do tronco da lagoa.
@@ -87,7 +83,7 @@ func _distribute() -> void:
 		if n.big:
 			queens += 1
 		total_w += n.share_weight()
-	var workers: int = GameState.GOAL - queens * QUEEN_VALUE
+	var workers: int = GameState.goal - queens * QUEEN_VALUE
 	var assigned := 0
 	for k in nests.size():
 		var n = nests[k]
@@ -99,7 +95,7 @@ func _distribute() -> void:
 		n.cleaned = false
 		n.start_total = share + (QUEEN_VALUE if n.big else 0)
 		# Trilhas.
-		var on_trails := int(round(share * TRAIL_SHARE)) if not n.trail_ids.is_empty() else 0
+		var on_trails := int(round(share * world.area.trail_share)) if not n.trail_ids.is_empty() else 0
 		# Trilhas curtas (a do tronco da lagoa): poucas formigas, sem tanajura.
 		var big_ids: Array[int] = []
 		var rest := on_trails
@@ -125,7 +121,7 @@ func _distribute() -> void:
 			c.roamers = 0
 			if c.satellite:
 				sats.append(c)
-		var roaming := int(round(share * ROAM_SHARE)) if not sats.is_empty() else 0
+		var roaming := int(round(share * world.area.roam_share)) if not sats.is_empty() else 0
 		given = 0
 		for j in sats.size():
 			var m: int = roaming / sats.size()

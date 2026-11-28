@@ -30,8 +30,9 @@ signal collectible_found(id: String)
 const Achievements := preload("res://scripts/achievements.gd")
 const Collectibles := preload("res://scripts/collectibles.gd")
 
-## Formigas da colônia do Cerrado (cada rainha conta como 200).
-const GOAL := 10000
+## Insetos da área ao todo (cada rainha conta como 200): o padrão é o da área 1
+## (a clareira); World.build troca pelo da área (AreaConfig.total_insects).
+var goal := 10000
 ## Formigas comidas para ganhar 1 ponto.
 const ANTS_PER_POINT := 10
 ## Quanto dura o Frenesi (depois de comer uma tanajura ou um cogumelo), em segundos.
@@ -398,7 +399,7 @@ func eat_mushroom() -> void:
 func add_eaten(count: int, tanajuras: int = 0, queens: int = 0) -> void:
 	if count <= 0 or completed:
 		return
-	count = mini(count, GOAL - ants_eaten)
+	count = mini(count, goal - ants_eaten)
 	var before := ants_eaten
 	ants_eaten += count
 	lifetime["eaten"] = int(lifetime.get("eaten", 0)) + count
@@ -416,7 +417,7 @@ func add_eaten(count: int, tanajuras: int = 0, queens: int = 0) -> void:
 		start_frenzy(tanajuras)
 	ants_eaten_changed.emit(ants_eaten, count)
 	_check_affordable(true)
-	if ants_eaten >= GOAL:
+	if ants_eaten >= goal:
 		completed = true
 		lifetime["cleared"] = int(lifetime.get("cleared", 0)) + 1
 		if not DevTools.autoplay:
@@ -469,7 +470,7 @@ func mode_best_time() -> float:
 ## Marca as parciais que esse tanto de insetos passou.
 func _check_splits(before: int) -> void:
 	for i in SPLITS.size():
-		var at := int(round(GOAL * SPLITS[i]))
+		var at := int(round(goal * SPLITS[i]))
 		if before < at and ants_eaten >= at and splits.size() == i:
 			splits.append(elapsed)
 			var diff := INF
@@ -631,7 +632,7 @@ func marco_insects(index: int) -> int:
 		if m.index == index and m.has("insects"):
 			return int(m.insects)
 		if m.index == index and m.has("share"):
-			return int(round(GOAL * float(m.share)))
+			return int(round(goal * float(m.share)))
 	return 0
 
 
@@ -1161,9 +1162,9 @@ func _load_record() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(RECORD_PATH) == OK:
 		# O recorde é por versão do mapa: tempos de 1000 formigas não contam.
-		best_time = float(cfg.get_value("records", "best_time_%d" % GOAL, 0.0))
-		best_time_clock = float(cfg.get_value("records", "best_clock_%d" % GOAL, 0.0))
-		best_splits = cfg.get_value("records", "best_splits_%d" % GOAL, [])
+		best_time = float(cfg.get_value("records", "best_time_%d" % goal, 0.0))
+		best_time_clock = float(cfg.get_value("records", "best_clock_%d" % goal, 0.0))
+		best_splits = cfg.get_value("records", "best_splits_%d" % goal, [])
 		lifetime = cfg.get_value("lifetime", "totals", {})
 		achievements = cfg.get_value("achievements", "unlocked", {})
 		collection_ever = cfg.get_value("collection", "found", {})
@@ -1172,9 +1173,9 @@ func _load_record() -> void:
 func _save_record() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(RECORD_PATH)
-	cfg.set_value("records", "best_time_%d" % GOAL, best_time)
-	cfg.set_value("records", "best_clock_%d" % GOAL, best_time_clock)
-	cfg.set_value("records", "best_splits_%d" % GOAL, best_splits)
+	cfg.set_value("records", "best_time_%d" % goal, best_time)
+	cfg.set_value("records", "best_clock_%d" % goal, best_time_clock)
+	cfg.set_value("records", "best_splits_%d" % goal, best_splits)
 	cfg.set_value("lifetime", "totals", lifetime)
 	cfg.set_value("achievements", "unlocked", achievements)
 	cfg.set_value("collection", "found", collection_ever)
@@ -1255,7 +1256,7 @@ func from_save(d: Dictionary, version: int = SAVE_VERSION) -> void:
 	regions_reached.clear()
 	for r in d.get("regions_reached", ["Cerrado"]):
 		regions_reached.append(String(r))
-	completed = bool(d.get("completed", false)) and ants_eaten >= GOAL
+	completed = bool(d.get("completed", false)) and ants_eaten >= goal
 	var m: Array = d.get("marker", [])
 	marker = Vector2(float(m[0]), float(m[1])) if m.size() == 2 else Vector2.INF
 	# O modo contra o relógio saiu do jogo: jogos salvos nele seguem no normal.

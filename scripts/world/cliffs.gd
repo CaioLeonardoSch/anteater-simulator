@@ -6,23 +6,32 @@ extends Node3D
 
 const MeshBuilder := preload("res://scripts/procedural/mesh_builder.gd")
 
-const SEGMENTS := 432
-## Raio da clareira até o pé do paredão (~50 m de ponta a ponta).
+## Pedaços do anel na área 1 (numa área maior, o anel tem pedaços do mesmo tamanho).
+const SEGMENTS_AREA1 := 432
+## Raio da clareira da área 1 até o pé do paredão (~50 m de ponta a ponta). O
+## raio de cada área vem dela (AreaConfig.clearing_radius); o mapa do mundo usa
+## este.
 const BASE_RADIUS := 26.0
 ## Pontos do perfil do paredão (de baixo para o platô).
 const PROFILE := 12
 ## Caverna: ângulo no anel (radianos, ~12°, a leste), meia-largura (a boca tem
 ## uns 10 m), fundo e altura.
 const CAVE_ANGLE := 0.2094
-const CAVE_HALF := 5.1 / BASE_RADIUS
+const CAVE_HALF_M := 5.1
 const CAVE_DEPTH := 7.5
 const CAVE_HEIGHT := 3.4
 ## Passagem para a área 2 (~162°, oeste-sudoeste), na direção do cupinzeiro gigante.
 const EXIT_ANGLE := 2.8274
-const EXIT_HALF := 3.6 / BASE_RADIUS
+const EXIT_HALF_M := 3.6
 const CANYON_LENGTH := 15.0
 ## Quanto o platô do topo avança para fora.
 const PLATEAU := 24.0
+## Raio, pedaços do anel e meias-larguras (em ângulo) da caverna e da passagem
+## desta área (plan).
+var base_radius := BASE_RADIUS
+var segments := SEGMENTS_AREA1
+var cave_half := CAVE_HALF_M / BASE_RADIUS
+var exit_half := EXIT_HALF_M / BASE_RADIUS
 
 var terrain
 var _r := PackedFloat32Array()
@@ -36,18 +45,22 @@ var _rock_noise := FastNoiseLite.new()
 ## dentro da caverna e na passagem.
 func plan(t) -> void:
 	terrain = t
+	base_radius = t.area.clearing_radius
+	segments = int(round(SEGMENTS_AREA1 * base_radius / BASE_RADIUS))
+	cave_half = CAVE_HALF_M / base_radius
+	exit_half = EXIT_HALF_M / base_radius
 	_noise.seed = 4242
 	_noise.frequency = 1.0
 	_rock_noise.seed = 99
 	_rock_noise.frequency = 0.35
-	_r.resize(SEGMENTS)
-	_h.resize(SEGMENTS)
-	for i in SEGMENTS:
-		var a := TAU * i / SEGMENTS
+	_r.resize(segments)
+	_h.resize(segments)
+	for i in segments:
+		var a := TAU * i / segments
 		var p := Vector2(cos(a), sin(a))
 		var big := _noise.get_noise_2d(p.x * 2.2, p.y * 2.2)
 		var fine := _noise.get_noise_2d(p.x * 9.0 + 50.0, p.y * 9.0)
-		_r[i] = BASE_RADIUS + big * 1.4 + fine * 0.4
+		_r[i] = base_radius + big * 1.4 + fine * 0.4
 		# Mais baixos do lado da passagem, para o cupinzeiro gigante aparecer por cima.
 		var toward_exit := smoothstep(0.2, 1.0, cos(a - EXIT_ANGLE))
 		_h[i] = lerpf(12.5, 8.0, toward_exit) + _noise.get_noise_2d(p.x * 4.0 + 20.0, p.y * 4.0) * 2.0
@@ -77,40 +90,40 @@ func plan(t) -> void:
 
 
 func _index(angle: float) -> float:
-	return fposmod(angle, TAU) / TAU * SEGMENTS
+	return fposmod(angle, TAU) / TAU * segments
 
 
 ## Raio da base do paredão nesse ângulo.
 func radius_at(angle: float) -> float:
 	var f := _index(angle)
 	var i := int(f)
-	return lerpf(_r[i % SEGMENTS], _r[(i + 1) % SEGMENTS], f - i)
+	return lerpf(_r[i % segments], _r[(i + 1) % segments], f - i)
 
 
 func height_at(angle: float) -> float:
 	var f := _index(angle)
 	var i := int(f)
-	return lerpf(_h[i % SEGMENTS], _h[(i + 1) % SEGMENTS], f - i)
+	return lerpf(_h[i % segments], _h[(i + 1) % segments], f - i)
 
 
 ## Altura do platô (topo do paredão) nesse ângulo. Só depois de build().
 func top_y(angle: float) -> float:
 	var f := _index(angle)
 	var i := int(f)
-	var b := lerpf(_base[i % SEGMENTS], _base[(i + 1) % SEGMENTS], f - i)
+	var b := lerpf(_base[i % segments], _base[(i + 1) % segments], f - i)
 	return b + height_at(angle)
 
 
 ## Quanto a caverna entra no paredão nesse ângulo (0 fora dela).
 func cave_depth(angle: float) -> float:
-	var x := angle_difference(CAVE_ANGLE, angle) / CAVE_HALF
+	var x := angle_difference(CAVE_ANGLE, angle) / cave_half
 	if absf(x) >= 1.0:
 		return 0.0
 	return CAVE_DEPTH * pow(cos(x * PI * 0.5), 1.5)
 
 
 func in_exit(angle: float) -> bool:
-	return absf(angle_difference(EXIT_ANGLE, angle)) < EXIT_HALF
+	return absf(angle_difference(EXIT_ANGLE, angle)) < exit_half
 
 
 ## Até onde dá para andar nessa direção (antes do paredão, da caverna ou do tronco).
@@ -136,21 +149,21 @@ func exit_center(offset: float = 1.6) -> Vector2:
 
 
 func exit_width() -> float:
-	return 2.0 * radius_at(EXIT_ANGLE) * sin(EXIT_HALF)
+	return 2.0 * radius_at(EXIT_ANGLE) * sin(exit_half)
 
 
 # ------------------------------------------------------------------ Malha
 
 ## Segunda etapa (com o terreno pronto): monta o paredão, a passagem e a colisão.
 func build(mats) -> void:
-	_base.resize(SEGMENTS)
-	for i in SEGMENTS:
-		var a := TAU * i / SEGMENTS
+	_base.resize(segments)
+	for i in segments:
+		var a := TAU * i / segments
 		var r := _r[i] + cave_depth(a)
 		_base[i] = terrain.get_height(cos(a) * r, sin(a) * r)
 	var b := MeshBuilder.new()
-	for i in SEGMENTS:
-		var a := TAU * i / SEGMENTS
+	for i in segments:
+		var a := TAU * i / segments
 		var dir := Vector2(cos(a), sin(a))
 		var prof := _profile(i, a)
 		for k in PROFILE:
@@ -160,9 +173,9 @@ func build(mats) -> void:
 				r += _rock_noise.get_noise_3d(dir.x * r, y * 1.4, dir.y * r) * 0.55
 			b.color = _strata_color(y - _base[i], k, a)
 			b.add_vertex(Vector3(dir.x * r, y, dir.y * r), Vector3.UP)
-	for i in SEGMENTS:
-		var j := (i + 1) % SEGMENTS
-		if in_exit(TAU * (i + 0.5) / SEGMENTS):
+	for i in segments:
+		var j := (i + 1) % segments
+		if in_exit(TAU * (i + 0.5) / segments):
 			continue
 		for k in PROFILE - 1:
 			b.add_quad(i * PROFILE + k, j * PROFILE + k, j * PROFILE + k + 1, i * PROFILE + k + 1)

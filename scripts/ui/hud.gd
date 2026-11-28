@@ -1731,7 +1731,7 @@ class CounterMock extends Control:
 
 	func _draw() -> void:
 		var eaten := GameState.ants_eaten
-		var share := clampf(float(eaten) / float(GameState.GOAL), 0.0, 1.0)
+		var share := clampf(float(eaten) / float(GameState.goal), 0.0, 1.0)
 		var pts := GameState.points_available()
 		var can := GameState.affordable_count() > 0
 		var pulse := 0.55 + 0.45 * sin(t * 4.0)

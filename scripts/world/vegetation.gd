@@ -166,7 +166,7 @@ func _build_edges(world) -> void:
 	# Alto dos penhascos: mais um anel de árvores, bem mais cheio.
 	for _i in 56:
 		var a := rng.randf() * TAU
-		if absf(angle_difference(cliffs.EXIT_ANGLE, a)) < cliffs.EXIT_HALF * 2.4:
+		if absf(angle_difference(cliffs.EXIT_ANGLE, a)) < cliffs.exit_half * 2.4:
 			continue
 		var r: float = cliffs.radius_at(a) + rng.randf_range(3.0, 21.0)
 		var pos := Vector2(cos(a), sin(a)) * r
@@ -194,7 +194,7 @@ func _build_forest(world, rng: RandomNumberGenerator) -> void:
 	var side := Vector2(-e.y, e.x)
 	var r0: float = cliffs.radius_at(cliffs.EXIT_ANGLE)
 	var start: Vector2 = e * (r0 + cliffs.CANYON_LENGTH - 2.0)
-	var half_map: float = terrain.SIZE * 0.5
+	var half_map: float = terrain.size * 0.5
 	var floor_noise := FastNoiseLite.new()
 	floor_noise.seed = 31337
 	floor_noise.frequency = 0.05

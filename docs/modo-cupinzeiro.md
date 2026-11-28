@@ -555,7 +555,225 @@ insetos e o combo dar pontos.
 
 ---
 
-## 15. Fontes
+## 15. Resultado do teste de peso (28/11/2026)
+
+Medido como pede o [`teste-de-peso.md`](teste-de-peso.md), numa RTX 5070. O Godot
+daqui é o 4.7.1: o 4.7.2 do `versao.yml` não está nesta máquina. Os
+registros e as capturas estão em `docs/dados/` (`peso-*.csv`, `bot-*.csv` e
+`peso-300mil-*.jpg`).
+
+Nas rodadas daqui a janela do jogo abre pequena (800×600), então ele desenha
+no tamanho certo com o `--render-size`: 3440×1440 no Média e 2560×1440 no
+dia a dia.
+
+**Em resumo:** os 300 mil não passam (de 4 a 40 quadros por segundo no
+Média; a meta é 60). O que pesa é o processador: as formigas simuladas uma
+a uma conferem todos os obstáculos do mapa, e as 1 000 árvores são
+obstáculos. Abrir leva 48 s. A recomendação (seção 15.5) é ficar em 300 mil,
+na proporção 10/20/70, e fazer quatro consertos antes da B1.
+
+### 15.1 Como foi medido
+
+- **A área de teste** (`--peso=N`, só para medir; não grava nada):
+  - uns 250 m de ponta a ponta, penhascos só em volta e a caverna;
+  - o desenho de formigueiros da área 1 repetido em blocos de 50 m: 21
+    blocos, 132 formigueiros, 84 arbustos, 207 trilhas e 659 câmaras. O bloco
+    do meio é igual à área 1;
+  - 1 000 árvores de enfeite espalhadas pela área, cada uma com o seu
+    modelo;
+  - 300 mil insetos, com as peças e a proporção da área 1.
+- **Os lugares** (capturas em `peso-300mil-*.jpg`):
+  - **caverna**: a boca da caverna, onde o jogo começa;
+  - **meio**: o meio do bloco do meio, o mais cheio, cercado de blocos;
+  - **beira**: perto do paredão, virado para o meio (as árvores tapam boa
+    parte da vista);
+  - **câmara**: do lado de uma câmara aberta, lambendo e espantando as
+    formigas.
+- **Os presets**: Média em 3440×1440; e o jeito do dia a dia (Personalizada,
+  com MSAA 2x e SMAA) em 2560×1440.
+- **A régua**: a volta de medição (3 s parado e 20 s anotando, sempre
+  igual). Ela agora usa o relógio de verdade. Antes usava o do jogo, que
+  atrasa quando a física não dá conta (o jogo fica em câmera lenta): no meio
+  do 300 mil dava 7,5 quadros por segundo em vez de 4,3. Na clareira os dois
+  relógios andam juntos na média, mas o do jogo alisa os quadros lentos: com
+  a régua nova, o pior 1% da clareira sai mais baixo que no passo 1 (165, 74
+  e 106 na caverna, no meio e na saída, em vez de uns 200, 130 e 140), com o
+  mesmo código.
+- **Uma conta do plano que não bate**: o plano supõe 35% passeando. Na área 1
+  só passeiam as formigas das câmaras do campo, e nem todo formigueiro tem
+  uma. A divisão de verdade é **20% nas trilhas, 29% passeando e 49% nas
+  câmaras** (o resto são as rainhas). Em 300 mil: 59 mil nas trilhas, 89 mil
+  passeando e 148 mil nas câmaras. São umas 149 mil andando ao mesmo tempo,
+  não 165 mil.
+
+### 15.2 Os números
+
+| Lugar | Variação | Preset | Quadros por segundo | Pior (1%) | Placa de vídeo (ms) | Triângulos | Física (ms) |
+|---|---|---|---:|---:|---:|---:|---:|
+| caverna | clareira de hoje | Média | 152,5 | 99,7 | 3,9 | 1,8 mi | 1,9 |
+| meio | clareira de hoje | Média | 114,8 | 54,7 | 4,9 | 2,5 mi | 7,0 |
+| saída | clareira de hoje | Média | 142,5 | 82,7 | 5,4 | 2,2 mi | 4,0 |
+| câmara | clareira de hoje | Média | 125,0 | 68,0 | 4,8 | 2,9 mi | 5,9 |
+| caverna | 300 mil | Média | 37,8 | 4,3 | 7,7 | 9,1 mi | 10,4 |
+| meio | 300 mil | Média | 4,3 | 4,0 | 9,0 | 6,9 mi | 28,5 |
+| beira | 300 mil | Média | 38,2 | 22,5 | 8,8 | 7,9 mi | 11,2 |
+| câmara | 300 mil | Média | 4,4 | 4,1 | 8,8 | 7,1 mi | 28,0 |
+| caverna | 300 mil | dia a dia | 36,7 | 4,3 | 10,6 | 10,3 mi | 10,6 |
+| meio | 300 mil | dia a dia | 4,4 | 4,0 | 10,1 | 7,4 mi | 28,1 |
+| beira | 300 mil | dia a dia | 38,2 | 22,8 | 10,8 | 8,7 mi | 11,1 |
+| câmara | 300 mil | dia a dia | 4,4 | 3,9 | 10,1 | 7,7 mi | 28,1 |
+| caverna | 300 mil, 20 modelos | Média | 47,7 | 5,0 | 7,6 | 8,8 mi | 10,4 |
+| meio | 300 mil, 20 modelos | Média | 4,2 | 3,9 | 9,0 | 6,8 mi | 30,3 |
+| beira | 300 mil, 20 modelos | Média | 42,3 | 22,9 | 7,0 | 7,7 mi | 11,9 |
+| câmara | 300 mil, 20 modelos | Média | 4,2 | 3,8 | 9,3 | 7,0 mi | 29,9 |
+| caverna | 300 mil, sem árvores | Média | 96,0 | 54,6 | 4,6 | 4,2 mi | 5,0 |
+| meio | 300 mil, sem árvores | Média | 53,2 | 24,5 | 5,0 | 4,3 mi | 8,5 |
+| beira | 300 mil, sem árvores | Média | 95,3 | 43,8 | 5,6 | 4,4 mi | 5,9 |
+| câmara | 300 mil, sem árvores | Média | 54,8 | 24,1 | 5,3 | 4,5 mi | 8,6 |
+| caverna | 300 mil, 10/20/70 | Média | 38,1 | 4,5 | 7,4 | 8,8 mi | 10,4 |
+| meio | 300 mil, 10/20/70 | Média | 4,5 | 4,1 | 8,3 | 6,2 mi | 27,8 |
+| beira | 300 mil, 10/20/70 | Média | 40,1 | 26,8 | 8,4 | 7,4 mi | 10,8 |
+| câmara | 300 mil, 10/20/70 | Média | 4,4 | 4,2 | 8,3 | 6,4 mi | 27,8 |
+| caverna | 300 mil, 10/20/70 | dia a dia | 37,6 | 4,2 | 10,3 | 10,0 mi | 10,3 |
+| meio | 300 mil, 10/20/70 | dia a dia | 4,5 | 4,2 | 9,8 | 6,7 mi | 27,5 |
+| beira | 300 mil, 10/20/70 | dia a dia | 40,5 | 26,5 | 10,5 | 8,3 mi | 10,4 |
+| câmara | 300 mil, 10/20/70 | dia a dia | 4,5 | 4,2 | 9,8 | 7,1 mi | 27,6 |
+
+- **Quadros por segundo**: a média dos 20 s. **Pior (1%)**: o ritmo do 1% de
+  quadros mais lentos. **Triângulos**: por quadro (mi = milhões).
+- **Física**: o passo de física mais lento de cada segundo (média). Acima de
+  16,7 ms o jogo não acompanha: faz 8 passos por quadro e anda em câmera
+  lenta. No meio e na câmara dos 300 mil, o relógio do jogo andou a uns 58%
+  do de verdade; na caverna, a 94%; na beira, sem árvores e na clareira, a
+  100%.
+- **Dia a dia** dá quase o mesmo que o Média: a placa de vídeo não é o
+  problema.
+- **A clareira de hoje** foi medida do mesmo jeito, com as câmaras do
+  formigueiro Sudeste abertas (para ter a câmara). Sem câmaras abertas, como
+  no passo 1, ela dá de 168 a 222.
+
+### 15.3 Abrir o jogo e memória
+
+| | Clareira de hoje | 300 mil | 300 mil, 20 modelos | 300 mil, sem árvores |
+|---|---:|---:|---:|---:|
+| Para abrir (até o mundo pronto) | 6,3 s | 48,0 s | 41,3 s | 39,3 s |
+| De Jogar até andar | 0,37 s | 0,82 s | 0,84 s | 0,60 s |
+| Pior quadro nos 3 s depois de Jogar | 10 ms | 306 ms | 327 ms | 87 ms |
+| Memória, jogando (Média) | 160 MB | 586 MB | 560 MB | 548 MB |
+| Memória de vídeo, jogando (Média) | 823 MB | 1 386 MB | 1 228 MB | 1 225 MB |
+
+- **Onde vão os 48 s** (`--tempos`): os montes dos 132 formigueiros, 25,5 s
+  (uns 0,19 s cada, como na clareira); arbustos, árvores e pedras, 9,4 s (2,9
+  s com 20 modelos); o terreno, 4,3 s; as formigas, 3,5 s; a planta dos
+  formigueiros, trilhas e câmaras, 1,7 s; o capim, 0,6 s; o resto, uns 3 s
+  (quase o mesmo que na clareira).
+- **Passa dos 15 s da seção 8.3**, então vale o que ela já previa: guardar
+  partes prontas, a começar pelos montes.
+- **No dia a dia** (2560×1440), a memória é uns 50 MB maior e a de vídeo, uns
+  80 MB. **Na proporção 10/20/70**, a memória cai para 550 MB.
+- A clareira desta tabela é a do passo 1, sem câmaras abertas. Com as câmaras
+  do teste abertas, de Jogar até andar leva 0,55 s, e o pior quadro, 42 ms.
+
+### 15.4 O que mais pesou
+
+**O processador, nas formigas simuladas uma a uma.** Não é a placa de vídeo:
+ela fica em 7 a 11 ms por quadro, o que daria mais de 90 quadros por segundo.
+Também não é o carregamento, que só pesa ao abrir (seção 15.3).
+
+Medi parte por parte, com uma medição temporária que já foi desfeita (média
+de cada lugar, no Média):
+
+| Parte | Clareira de hoje | 300 mil, caverna | 300 mil, meio | 300 mil, câmara |
+|---|---:|---:|---:|---:|
+| Formigas simuladas uma a uma, por passo de física | 0,8 a 2,5 ms | 8,5 ms | 23,4 ms | 25,6 ms |
+| Ordenar as formigas de campo perto, por quadro | 0,1 ms | 0,8 ms | 6,1 ms | 9,1 ms |
+| Preparar o desenho das simuladas, por quadro | 3,0 a 3,5 ms | 0,2 ms | 3,8 ms | 4,4 ms |
+| Placa de vídeo, por quadro | 3,9 a 5,4 ms | 7,7 ms | 9,0 ms | 8,8 ms |
+
+1. **Os obstáculos.** As formigas simuladas que andam soltas (fugindo do
+   tamanduá ou passeando em volta de uma câmara aberta) **conferem, a cada
+   passo, todos os obstáculos do mapa**. Na clareira são umas dezenas; na
+   área de teste, mais de 1 100 (as 1 000 árvores, os arbustos e as lagoas).
+   No meio e na câmara, só essa parte leva de 23 a 26 ms por passo. Como
+   passa de 16,7 ms, o jogo faz 8 passos por quadro e anda a uns 58% da
+   velocidade, em câmera lenta. **Sem as árvores, o meio vai de 4,3 para 53
+   quadros por segundo e a caverna, de 38 para 96.**
+2. **Ordenar as formigas de campo perto do tamanduá** (para desenhar das mais
+   perto para as mais longe): de 6 a 9 ms por quadro no meio, que tem muitas
+   trilhas e câmaras do campo em volta. Na clareira, 0,1 ms. É uma das razões
+   de o meio e a câmara ficarem em 53 a 55 mesmo sem árvores.
+3. **As tanajuras.** São 2 por trilha, 412 no mapa todo (26 na clareira), e
+   todas são simuladas uma a uma o tempo todo, mesmo longe. Não medi o custo
+   delas à parte; ele está dentro dos 8,5 ms da caverna.
+4. **O desenho das árvores.** Com 1 000 modelos diferentes, são umas 2 700
+   chamadas de desenho a mais. Com 20 modelos, a caverna sobe de 37,8 para
+   47,7 quadros por segundo, e o jogo abre 7 s mais rápido.
+5. **As travadas na caverna.** São 17 quadros pelo menos 3 vezes mais lentos
+   que o normal (o pior, 281 ms), nos primeiros segundos depois de Jogar:
+   muitas formigas se soltam de uma vez, e cada uma confere os mais de 1 100
+   obstáculos (o mesmo problema do item 1). Sem as árvores, a medição não
+   tem nenhuma, e o pior quadro depois de Jogar cai de 306 para 87 ms. No meio
+   e na câmara a tabela mostra 0 porque ali todos os quadros já são lentos.
+6. **O carregamento** (seção 15.3): 48 s, mais da metade só nos montes.
+
+### 15.5 Recomendação (quem decide é o Caio)
+
+**Recomendo 300 mil, na proporção 10/20/70** (10% nas trilhas, 20% passeando
+e 70% nas câmaras), **mas só depois de quatro consertos**. Não medi 500 mil
+nem 1 milhão: o plano só os testava se os 300 mil passassem.
+
+- **Por que 300 mil, e não mais.** Hoje nem os 300 mil chegam perto dos 60
+  (de 4 a 40 quadros por segundo). Mais insetos também abrem mais devagar e
+  gastam mais memória. Depois dos consertos, se sobrar folga, dá para medir
+  500 mil com o mesmo `--peso`.
+- **Por que 10/20/70.** Com o jogo como está, dá o mesmo que a proporção de
+  hoje (até 2 quadros por segundo de diferença), porque o que pesa são os
+  obstáculos. Mas são quase metade das formigas andando ao mesmo tempo (81
+  mil, não 149 mil): isso deve aliviar o item 2 da seção 15.4 depois do
+  conserto 1, já gasta 36 MB a menos de memória e combina com as salas
+  cheias do cupinzeiro. O campo continua com 16 vezes as formigas da
+  clareira, e sem cavar ainda há o dobro do que a árvore de habilidades pede
+  (uns 40 mil).
+- **Os quatro consertos.** Nenhum deve mudar o jogo de hoje; cada um passa
+  pelo bot e pelas capturas da clareira, antes e depois.
+  1. **Obstáculos por vizinhança**: cada formiga só confere os obstáculos
+     perto dela, não os 1 100 do mapa. Pela linha "sem árvores", deve levar o
+     meio de 4 para uns 50 e a caverna para uns 90 (estimativa).
+  2. **Ordenar menos formigas de campo**: só as mais perto, ou não em todo
+     quadro. Depois do conserto 1, deve ser a maior parte que sobra no
+     meio (de 6 a 9 ms por quadro).
+  3. **As tanajuras de longe deixam de ser simuladas uma a uma**, como as
+     formigas de campo.
+  4. **Abrir em menos de 15 s**: guardar prontos os montes e o terreno (30
+     dos 48 s) e usar uns 20 modelos de árvore, como a seção 8.3 já pede.
+- **Depois, medir de novo** com a mesma volta (o `--peso` e a `--volta` ficam
+  no repositório para isso). Se passar dos 60 nos três lugares com folga,
+  medir 500 mil antes da B1.
+- **Na interface**, a fileira de losangos dos formigueiros não cabe com 132
+  formigueiros (seção 15.6): o modo novo precisa de outro desenho para ela.
+- **No jogo de hoje, sem pressa**: preparar o desenho das formigas simuladas
+  custa uns 3 ms por quadro, e a árvore de habilidades gasta 0,4 ms por
+  quadro mesmo fechada. Dá para ganhar ali, mas a clareira já roda acima de
+  110 quadros por segundo.
+
+### 15.6 O que ainda supõe a área 1
+
+O passo 3 tirou das constantes o tamanho do terreno, dos chãos, da clareira
+e do capim, os formigueiros, os arbustos, as trilhas, as câmaras do campo, o
+total de insetos e a parte de cada peça (`scripts/world/area_config.gd`).
+Para a B1 ainda ficam presos à área 1:
+
+- o mapa do mundo e o "explorado" (`world_map.gd`, `map_view.gd`,
+  `exploration.gd`: raio da área 1 e um quadro de 72 m);
+- os lugares fixos de pedras, troncos, cogumelos, lagoa e das formigas
+  fantasiadas (de 4 a 27 m do centro);
+- até onde as formigas são desenhadas (80 e 95 m; as das câmaras, 48 m);
+- a fileira de losangos dos formigueiros no canto da tela: com 132
+  formigueiros ela passa da tela.
+
+---
+
+## 16. Fontes
 
 - SHRED A BILLION: [página na Steam](https://store.steampowered.com/app/5472080/SHRED_A_BILLION/) (nov 2026); [Game*Spark](https://en.gamespark.jp/article/2026/11/26/2716.html) (nov 2026)
 - Punch The Walls: [página na Steam](https://store.steampowered.com/app/5455340/) (nov 2026); [iXBT](https://ixbt.games/en/news/2026/11/15/v-steam-vysel-simuliator-pobega-iz-tiurmy-v-kotorom-geroi-golymi-rukami-probivaet-sebe-put-k-svobode.amp.html) (nov 2026)

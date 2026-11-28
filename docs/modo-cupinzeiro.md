@@ -333,7 +333,8 @@ Espécies com base na vida real.
 ### 7.10 Controles e sensação
 
 - **Comandos novos** (todos trocáveis em Configurações → Controles):
-  Empinar = segurar `C` (controle: `LB`). Sacudir e Rasgar usam o mesmo `E`
+  Empinar = segurar `Z` (controle: `LB`; o `C` abre a Coleção desde
+  23/11/2026). Sacudir e Rasgar usam o mesmo `E`
   do Cavar, mirando no tronco.
 - **Mão cansada**: horas segurando o botão cansam. A Lambida Rápida ganha a
   opção "apertar uma vez", como Correr e Cavar já têm (é uma opção de
@@ -348,7 +349,10 @@ Espécies com base na vida real.
 ### 7.11 Colecionáveis
 
 12 colecionáveis, só para a coleção (sem bônus), achados como hoje: chegar
-perto e olhar. A aba Coleção ganha a página do Cupinzeiro, ao lado da área 1.
+perto e olhar. Como a coleção é de cada jogo salvo (desde 23/11/2026), um
+jogo do Cupinzeiro mostra os 12 dele na aba Coleção do Caderno (`C`). A
+primeira vez que cada um é achado, em qualquer jogo, fica no `save.cfg`, como
+as fantasiadas da área 1, e pode contar para uma conquista própria.
 
 ### 7.12 O menu
 
@@ -384,7 +388,7 @@ O que hoje supõe a área 1:
 | `scripts/world/world.gd` | `NEST_LAYOUT`, `FOOD_LAYOUT`, `LINKS` da área 1 | A planta da área nova em dados (`data/cupinzeiro_mapa.json`) |
 | `scripts/ants/colony.gd` | Reparte 10 mil insetos: 20% trilhas, 35% passeio, 45% câmaras | Reparte 300 mil, com a proporção como parâmetro (para o teste de peso) |
 | `scripts/ants/ant_swarm.gd` | `CAPACITY` 4 096 formigas simuladas uma a uma | Continua; o resto fica no campo calculado pela placa de vídeo, ou como número |
-| Jogos salvos (`game_state.gd`, `SAVE_VERSION` 9) | 3 jogos | Mais 3 só do Cupinzeiro (`user://cupinzeiro_N.json`), com versão própria; a coleção (`user://save.cfg`) ganha a página nova |
+| Jogos salvos (`game_state.gd`, `SAVE_VERSION` 9) | 3 jogos | Mais 3 só do Cupinzeiro (`user://cupinzeiro_N.json`), com versão própria; a coleção já vai em cada jogo salvo, e o `save.cfg` guarda a primeira vez que cada colecionável foi achado (para as conquistas) |
 
 **Teste de que o Clareira não mudou:** o bot com a mesma semente antes e
 depois (`--autoplay --botlog`), comparando os CSVs (no máximo 5% de diferença

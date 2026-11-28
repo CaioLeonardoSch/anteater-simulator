@@ -255,8 +255,31 @@ static func build_rock(rng: RandomNumberGenerator, mats, size: float) -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = b.commit(null, mats.rock)
 	root.add_child(mi)
-	_add_cylinder_collider(root, size * 0.85, size)
+	_add_outline_collider(root, mi.mesh)
 	return root
+
+
+## Colisão que segue o contorno da malha vista de cima (sem parede invisível
+## em volta), mas com as paredes retas e altas: o tamanduá encosta e não sobe
+## por cima (a encosta de uma pedra roliça é suave o bastante para ele subir).
+static func _add_outline_collider(root: Node3D, mesh: Mesh) -> void:
+	var flat := PackedVector2Array()
+	var lo := INF
+	for v in mesh.get_faces():
+		flat.append(Vector2(v.x, v.z))
+		lo = minf(lo, v.y)
+	var hull := Geometry2D.convex_hull(flat)
+	var pts := PackedVector3Array()
+	for q in hull:
+		pts.append(Vector3(q.x, lo, q.y))
+		pts.append(Vector3(q.x, lo + 3.0, q.y))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = pts
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	root.add_child(body)
 
 
 ## Arbusto folhoso (também serve de fonte de folhas para as saúvas).

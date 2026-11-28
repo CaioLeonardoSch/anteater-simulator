@@ -10,6 +10,8 @@ extends RefCounted
 ##   primeira forquilha, longe das folhas. Outra textura (trunk_texture) diz,
 ##   em volta de cada tronco, onde fica o pé dele e qual é; trunk_data guarda
 ##   os pontos de cada tronco.
+## - Montes dos formigueiros e tampas das câmaras do campo: só a placa de vídeo
+##   precisa (ela lê o chão num mapa grosso); veja fit.
 ## Uma textura cobre a clareira; a placa de vídeo (ant_field.gdshaderinc) e
 ## o jogo (sample, climb) leem a mesma coisa.
 
@@ -28,8 +30,11 @@ const CLIMB_IN := 1.0
 const CLIMB_MAX := 1.4
 ## Pontos de cada tronco (o tubo do tronco tem 7) + 1 texel de números.
 const TRUNK_PTS := 7
+## Folga (m) em volta do monte e da tampa onde a altura fina vale.
+const FIT_AROUND := 0.4
 
 var texture: ImageTexture
+var _img: Image
 ## RGBA de cada texel, em sequência (para o jogo ler sem a placa de vídeo).
 var _data := PackedFloat32Array()
 ## Só a altura (canal B), para a conta rápida de extra_height.
@@ -67,14 +72,58 @@ func build(world) -> void:
 	for b in veg.blockers:
 		if b.z <= MAX_BLOCK:
 			_add_block(Vector2(b.x, b.y), b.z)
-	var img := Image.create(RES, RES, false, Image.FORMAT_RGBAH)
+	_img = Image.create(RES, RES, false, Image.FORMAT_RGBAH)
 	for y in RES:
 		for x in RES:
 			var k := (y * RES + x) * 4
-			img.set_pixel(x, y, Color(_data[k], _data[k + 1], _data[k + 2], _data[k + 3]))
-	texture = ImageTexture.create_from_image(img)
+			_img.set_pixel(x, y, Color(_data[k], _data[k + 1], _data[k + 2], _data[k + 3]))
+	texture = ImageTexture.create_from_image(_img)
 	_world = world
 	_build_trunks(veg.trees)
+
+
+## Altura fina em cima dos montes e das tampas das câmaras do campo. A placa
+## de vídeo lê o chão num mapa grosso (height_img, 0,6 m por ponto), e no
+## morro do formigueiro isso deixava a formiga até 15 cm dentro da terra (ou
+## voando). Aqui, perto de cada monte (só o `only`, se vier) e de cada tampa
+## fechada, o canal B da textura ganha a diferença para o chão de verdade, mais
+## a tampa. O jogo (sample, extra_height) continua sem isso: ele já usa o chão
+## de verdade.
+func fit(world, height_img: Image, height_size: float, only = null) -> void:
+	for n in world.nests:
+		if only != null and n != only:
+			continue
+		_fit_disk(world, height_img, height_size, n.center2, n.radius + FIT_AROUND)
+		for ci in n.chambers.size():
+			var c = n.chambers[ci]
+			if c.satellite and c.cap_r > 0.0:
+				_fit_disk(world, height_img, height_size, c.pos2, c.cap_r + FIT_AROUND, n, ci)
+	texture.update(_img)
+
+
+func _fit_disk(world, himg: Image, hsize: float, c: Vector2, r: float, cap_nest = null, ci := -1) -> void:
+	var hres := himg.get_width()
+	var rx := _texel_range(c.x - r, c.x + r)
+	var rz := _texel_range(c.y - r, c.y + r)
+	for z in range(rz.x, rz.y + 1):
+		for x in range(rx.x, rx.y + 1):
+			var p := _texel_pos(x, z)
+			if p.distance_squared_to(c) > r * r:
+				continue
+			# A mesma conta da placa de vídeo (filtro linear, centro dos texels).
+			var fx := clampf((p.x / hsize + 0.5) * hres - 0.5, 0.0, hres - 1.001)
+			var fz := clampf((p.y / hsize + 0.5) * hres - 0.5, 0.0, hres - 1.001)
+			var ix := int(fx)
+			var iz := int(fz)
+			var tx := fx - ix
+			var tz := fz - iz
+			var coarse := lerpf(lerpf(himg.get_pixel(ix, iz).r, himg.get_pixel(ix + 1, iz).r, tx),
+				lerpf(himg.get_pixel(ix, iz + 1).r, himg.get_pixel(ix + 1, iz + 1).r, tx), tz)
+			var f: float = world.ground_height(p.x, p.y) - coarse
+			if cap_nest != null:
+				f += cap_nest.cap_lift(ci, p)
+			var k := z * RES + x
+			_img.set_pixel(x, z, Color(_data[k * 4], _data[k * 4 + 1], _data[k * 4 + 2] + f, _data[k * 4 + 3]))
 
 
 ## (desvio x, desvio z, altura acima do chão, escondida 0..1) num ponto do chão.

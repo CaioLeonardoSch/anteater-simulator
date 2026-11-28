@@ -387,6 +387,9 @@ func open_chamber(nest, ci: int, instant: bool = false, stun: float = 0.0) -> in
 		return 0
 	nest.open_chamber(ci, instant)
 	var code: int = nest.index * 16 + ci
+	# O monte (ou a tampa do campo) mudou de forma: as formigas passam a
+	# subir no formato novo.
+	swarm.field.refit_nest(nest)
 	if c.royal:
 		_merge_into_pit(nest, ci)
 		if not instant:

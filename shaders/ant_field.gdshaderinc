@@ -4,10 +4,11 @@
 // ant_field.gd). Os números vão na transformação da instância da MultiMesh
 // (12 números, f0..f11) e a cor na cor da instância.
 //
-// Trilha (field_kind 0): f0 linha da trilha na textura, f1 comprimento,
+// Trilha (field_kind 0): f0 linha da trilha na textura, f1 comprimento
+//   (trilha + f11, a ponta que entra no arbusto),
 //   f2 fase, f3 voltas por segundo, f4 desvio para o lado, f5 tamanho,
 //   f6 semente, f7 folha + 2 * chapéu, f8 viva, f9 fim do brilho do faro,
-//   f10 velocidade (m/s).
+//   f10 velocidade (m/s), f11 ponta dentro do arbusto (m).
 // Passeio (field_kind 1): f0, f1 a câmara (x, z), f2 alcance, f3 passeios por
 //   segundo, f4 fase, f5 tamanho, f6 semente, f7 folha + 2 * chapéu, f8 viva,
 //   f9 fim do brilho do faro, f10 rumo, f11 quanto o passeio faz a curva.
@@ -101,7 +102,9 @@ int field_climb(vec2 raw, out vec3 p, out vec3 side, out float lift) {
 // x raio, y altura do morrinho da tampa (> 0) ou da terra tirada em volta da
 // câmara aberta (< 0), z raio do buraco do meio, w altura da beirada dele (em
 // raios do buraco). Tudo 0 = nada (trilhas). A formiga sobe na tampa e, no
-// buraco, afunda até sumir (ant_field.gd faz a mesma conta).
+// buraco, afunda até sumir. A tampa fechada (morrinho e beirada) já vem no
+// props_tex (AntGround.fit): aqui fica só o afundar no buraco. O jogo soma
+// tudo (AntField.home_lift), porque o chão dele não tem a tampa.
 const float HOLE_SINK = 0.2;
 const float HOLE_SPREAD = 3.2;
 
@@ -109,14 +112,14 @@ float field_home(vec4 ic, vec2 off) {
 	float d = length(off);
 	float t = d / ic.x;
 	float h = 0.0;
-	if (ic.y > 0.0) {
-		h = ic.y * pow(max(1.0 - t * t, 0.0), 1.4);
-	} else if (ic.y < 0.0) {
+	if (ic.y < 0.0) {
 		h = -ic.y * exp(-pow((t - 1.07) / 0.15, 2.0));
 	}
 	if (ic.z > 0.0) {
 		float q = d / ic.z;
-		h += ic.z * ic.w * exp(-(q - 1.5) * (q - 1.5)) * (1.0 - smoothstep(HOLE_SPREAD * 0.71, HOLE_SPREAD, q));
+		if (ic.y <= 0.0) {
+			h += ic.z * ic.w * exp(-(q - 1.5) * (q - 1.5)) * (1.0 - smoothstep(HOLE_SPREAD * 0.71, HOLE_SPREAD, q));
+		}
 		h -= HOLE_SINK * (1.0 - smoothstep(0.0, 1.3, q));
 	}
 	return h;
@@ -153,10 +156,12 @@ float field_ant(mat4 m, mat4 view, vec4 c0, vec4 c1, vec4 ic, inout vec3 vtx, in
 	bool hidden = false;
 	float gait;
 	if (field_kind == 0) {
-		float len = f1;
+		// f1 = trilha + a ponta dentro do arbusto (f11): depois da ponta, segue
+		// reto para baixo das folhas e some lá dentro (AntField.TRAIL_TAIL).
+		float len = f1 - f11;
 		float q = fract(f2 + t * f3);
 		float dir = q < 0.5 ? 1.0 : -1.0;
-		float s = (q < 0.5 ? 2.0 * q : 2.0 - 2.0 * q) * len;
+		float s = (q < 0.5 ? 2.0 * q : 2.0 - 2.0 * q) * f1;
 		int row = int(f0 + 0.5);
 		int last = int(len / trail_step + 0.5);
 		float fi = clamp(s / trail_step, 0.0, float(last) - 0.001);
@@ -169,14 +174,14 @@ float field_ant(mat4 m, mat4 view, vec4 c0, vec4 c1, vec4 ic, inout vec3 vtx, in
 		vec2 tan = normalize(b.xy - a.xy + vec2(1e-5, 0.0));
 		vec2 side = vec2(-tan.y, tan.x);
 		float lat = f4 + 0.03 * sin(t * 1.3 + seed * 0.039);
-		vec2 p2 = mix(a.xy, b.xy, k) + side * lat;
+		vec2 p2 = mix(a.xy, b.xy, k) + side * lat + tan * max(s - len, 0.0);
 		float slope = (b2.z - a2.z) / max(distance(b2.xy, a2.xy), 0.01);
 		pos = vec3(p2.x, mix(a.z, b.z, k), p2.y);
 		vec3 along = normalize(vec3(tan.x, slope, tan.y));
 		up = normalize(cross(vec3(side.x, 0.0, side.y), along));
 		fwd = along * dir;
 		carry = dir < 0.0 ? leaf : 0.0;
-		hidden = s < 0.2;
+		hidden = s < 0.2 || s > len + 0.2;
 		gait = t * f10 / (size * 0.32) + seed;
 	} else {
 		float c = f4 + t * f3;

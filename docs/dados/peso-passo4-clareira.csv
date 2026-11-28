@@ -1,0 +1,4 @@
+data;rotulo;lugar;preset;resolucao;escala_3d;antisserrilhado;fps_medio;fps_1pct;pior_quadro_ms;travadas;placa_ms;cpu_desenho_ms;processo_pior_ms;fisica_pior_ms;triangulos;chamadas;formigas_vivas;memoria_mb;video_mb;quadros
+2026-11-28 19:11:44;media;caverna;Média;3440x1440;1.00;MSAA 2x;221.4;167.1;7.4;0;3.97;0.84;6.01;1.19;1808138;1315;4885;161;823;4429
+2026-11-28 19:12:07;media;meio;Média;3440x1440;1.00;MSAA 2x;173.9;79.3;17.1;0;4.96;0.57;12.00;5.58;2423969;772;4923;162;823;3481
+2026-11-28 19:12:30;media;saida;Média;3440x1440;1.00;MSAA 2x;169.6;109.1;11.5;0;5.42;0.59;7.98;3.57;2213428;815;4903;162;823;3392

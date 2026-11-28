@@ -65,3 +65,8 @@ var satellite_tries := 400
 var total_insects := 10000
 var trail_share := 0.2
 var roam_share := 0.35
+
+## Árvores de enfeite espalhadas pela clareira (vegetation.gd; a área 1 não
+## tem) e, se > 0, quantos modelos diferentes (as outras repetem esses).
+var decor_trees := 0
+var decor_models := 0

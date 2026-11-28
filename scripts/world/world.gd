@@ -83,6 +83,7 @@ const NEST_GRID_CELL := 2.0
 
 
 func build() -> void:
+	DevTools.mark("")
 	_rng.seed = SEED
 	GameState.goal = area.total_insects
 	mats = Materials.new()
@@ -146,10 +147,14 @@ func build() -> void:
 	for nest in nests:
 		nest.plan_chambers(_rng)
 	_plan_satellites()
+	DevTools.mark("planta: formigueiros, trilhas e câmaras do campo")
 	_plan_ponds()
 	_plan_cave_path()
+	DevTools.mark("lagoa e caminho da caverna")
 	terrain.build(mats.terrain)
+	DevTools.mark("terreno")
 	cliffs.build(mats)
+	DevTools.mark("penhascos")
 	# O tamanduá acorda no fundo da caverna, olhando para o cupinzeiro gigante.
 	player_start = cliffs.cave_spot()
 	var look := WorldMap.mound_world()
@@ -160,6 +165,7 @@ func build() -> void:
 		nest.ground = ground_height
 		add_child(nest)
 		nest.build(_rng, mats)
+	DevTools.mark("montes dos formigueiros")
 	_build_pond_log()
 	# Arbustos onde as saúvas cortam folhas.
 	for f in food_sources:
@@ -174,6 +180,7 @@ func build() -> void:
 	vegetation.name = "Vegetation"
 	add_child(vegetation)
 	vegetation.build(self, _rng)
+	DevTools.mark("arbustos, árvores e pedras")
 	if pond_log != null:
 		vegetation.logs.append(pond_log)
 	for f in food_sources:
@@ -195,7 +202,9 @@ func build() -> void:
 	grass = Grass.new()
 	grass.name = "Grass"
 	add_child(grass)
+	DevTools.mark("lagoa, tronco, cogumelos e cupinzeiro gigante")
 	grass.build(terrain, mats, _rng, Settings.grass_density(), Settings.grass_view_distance())
+	DevTools.mark("capim")
 	_grass_quality_built = Settings.grass_quality
 	_build_particles()
 	scent_marks = ScentMarks.new()
@@ -204,6 +213,7 @@ func build() -> void:
 	scent_marks.setup(self)
 	set_day_progress(0.0, true)
 	apply_graphics()
+	DevTools.mark("partículas, cheiro e luz")
 
 
 ## Até onde dá para andar nessa direção (penhascos, caverna e o tronco da saída).

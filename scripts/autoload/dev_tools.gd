@@ -46,14 +46,24 @@ extends Node
 ##                                (mede e captura como num monitor desse tamanho)
 ##   --volta=arquivo.csv          volta de medição: vai a cada lugar, espera --esperar=3 s,
 ##                                anota --anotar=20 s e acrescenta uma linha por lugar no CSV;
-##                                fecha no fim. processo e física: o pior tempo de cada
-##                                segundo (como no F3), na média dos 20 s
+##                                fecha no fim. Os quadros são medidos no relógio de verdade
+##                                (com a física atrasada, o do jogo anda mais devagar).
+##                                processo e física: o pior tempo de cada segundo (como no
+##                                F3), na média dos 20 s
 ##   --lugares=nome@x,z,rumo,incl|...  os lugares da volta (sem isso, os três da clareira);
-##                                "caverna" sem pose = onde o jogo começa; "+lamber" no fim
-##                                do nome = lambe sem parar
+##                                sem pose = onde o jogo começa (ex.: "caverna"); "+lamber"
+##                                no fim do nome = lambe sem parar
 ##   --rotulo=texto               coluna livre do CSV (ex.: media, dia-a-dia)
 ##   --fotos=pasta/prefixo        uma captura de cada lugar (prefixo-lugar.jpg, metade do tamanho)
 ##   --jogar=SEG                  no menu, clica em Jogar depois de SEG s e mede até dar para andar
+##   --tempos                     imprime quanto demora cada parte da montagem do mundo e
+##                                como os insetos ficaram repartidos
+##   --peso=N                     a área de teste grande (scripts/world/peso_area.gd), com N
+##                                insetos; não salva nada. Com ela:
+##     --partes=20,35             % de cada formigueiro nas trilhas e passeando (o resto mora
+##                                nas câmaras; padrão: a proporção de hoje)
+##     --arvores=N                árvores de enfeite (padrão 1000)
+##     --modelos=N                só N modelos de árvore, repetidos (padrão: cada uma a sua)
 
 var args: Dictionary = {}
 var start_mode: String = ""
@@ -70,6 +80,14 @@ var _stat_timer := 0.0
 var _frames := 0
 ## A volta de medição está rodando (o jogo não pausa ao perder o foco).
 var measuring := false
+## Teste de peso (--peso=N): insetos da área grande (0 = o jogo de sempre), a
+## parte nas trilhas e passeando, árvores de enfeite e modelos de árvore.
+var peso := 0
+var peso_trail := 0.2
+var peso_roam := 0.35
+var peso_trees := 1000
+var peso_models := 0
+var _mark_t := 0
 
 ## Os três lugares da clareira (passo 1 do teste de peso): a caverna do começo,
 ## o meio (olhando o ninho do centro) e entre o ninho da rainha e a saída.
@@ -90,6 +108,8 @@ var _menu_t := 0.0
 var _jogar_t0 := 0
 var _after_play := 0.0
 var _after_play_worst := 0.0
+## Relógio de verdade no quadro anterior (µs), para medir os quadros (veja _measure).
+var _wall_us := 0
 
 
 func _ready() -> void:
@@ -146,6 +166,13 @@ func _ready() -> void:
 					spot.pose.append(float(v))
 			_route.append(spot)
 	_jogar_at = float(args.get("jogar", "-1"))
+	peso = int(args.get("peso", "0"))
+	if args.has("partes"):
+		var parts := String(args.partes).split(",")
+		peso_trail = float(parts[0]) / 100.0
+		peso_roam = float(parts[1]) / 100.0 if parts.size() > 1 else peso_roam
+	peso_trees = int(args.get("arvores", "1000"))
+	peso_models = int(args.get("modelos", "0"))
 	_quit_when_done = args.has("quit")
 	_quit_after = float(args.get("quit-after", "-1"))
 	_stats = args.has("stats")
@@ -199,8 +226,25 @@ func _capture(path: String, half := false) -> void:
 
 # ------------------------------------------------------------ Medição
 
+## Quanto demorou a parte da montagem que acabou agora (com --tempos ou
+## --peso). A primeira chamada só marca o começo.
+func mark(label: String) -> void:
+	if not (args.has("tempos") or peso > 0):
+		return
+	var now := Time.get_ticks_usec()
+	if _mark_t > 0:
+		print("[montagem] %s: %.0f ms" % [label, (now - _mark_t) / 1000.0])
+	_mark_t = now
+
+
 ## Tempo para abrir, clique em Jogar (--jogar) e a volta de medição (--volta).
 func _measure(real_dt: float) -> void:
+	# Os quadros são medidos no relógio de verdade: quando a física não dá conta
+	# (no máximo 8 passos por quadro), o relógio do jogo anda mais devagar e o
+	# delta fica menor que o quadro de verdade.
+	var now := Time.get_ticks_usec()
+	var wall_dt := real_dt if _wall_us == 0 else (now - _wall_us) / 1000000.0
+	_wall_us = now
 	var main := get_tree().current_scene
 	if main == null or main.get("state") == null:
 		return
@@ -223,7 +267,7 @@ func _measure(real_dt: float) -> void:
 		_after_play_worst = 0.0
 	elif _after_play > 0.0:
 		_after_play -= real_dt
-		_after_play_worst = maxf(_after_play_worst, real_dt * 1000.0)
+		_after_play_worst = maxf(_after_play_worst, wall_dt * 1000.0)
 		if _after_play <= 0.0:
 			print("[tempo] pior quadro nos 3 s depois de Jogar: %.1f ms" % _after_play_worst)
 	if not measuring or state != MAIN_PLAYING or _jogar_t0 > 0 or _jogar_at >= 0.0:
@@ -235,15 +279,16 @@ func _measure(real_dt: float) -> void:
 	var spot: Dictionary = _route[_route_i]
 	if spot.lick:
 		main.player._lick_click = 0.3
-	_route_t += real_dt
+	_route_t += wall_dt
 	if not _route_rec:
 		if _route_t >= _wait:
 			_route_rec = true
 			_route_t = 0.0
 			_rec = {"ms": PackedFloat32Array(), "gpu": 0.0, "cpu": 0.0, "proc": 0.0, "phys": 0.0,
-				"prims": 0.0, "draws": 0.0}
+				"prims": 0.0, "draws": 0.0, "game": 0.0}
 		return
-	_rec.ms.append(real_dt * 1000.0)
+	_rec.ms.append(wall_dt * 1000.0)
+	_rec.game += real_dt
 	_rec.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 	_rec.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 	_rec.proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
@@ -319,5 +364,6 @@ func _write_spot(main: Node, spot: Dictionary) -> void:
 		f.store_line(line)
 		f.close()
 	print("[volta] ", line)
+	print("[volta] relógio do jogo: %.0f%% do de verdade" % (100.0 * _rec.game * 1000.0 / total))
 	if args.has("fotos"):
 		_capture("%s-%s.jpg" % [String(args.fotos), spot.name], true)

@@ -135,6 +135,8 @@ func build(world, rng: RandomNumberGenerator) -> void:
 		_no_shadows(tree)
 		_put(tree, origin, rng)
 	_build_edges(world)
+	if world.area.decor_trees > 0:
+		_build_decor(world)
 	_add_lods(self, {})
 	for o in obstacles:
 		terrain.mask_paint(o.x, o.y, o.z + 0.25, 2, 1.0)
@@ -270,6 +272,43 @@ func _build_forest(world, rng: RandomNumberGenerator) -> void:
 			shrub = Props.build_shrub(geo, mats, size)
 		_no_shadows(shrub)
 		_put(shrub, Vector3(p.x, floor_y.call(p) - 0.04, p.y), rng)
+
+
+## Árvores de enfeite pela clareira inteira (AreaConfig.decor_trees; a área 1
+## não tem): árvores do cerrado em pé, longe das trilhas, dos montes e umas das
+## outras. Com decor_models > 0, só essa quantidade de árvores é montada e as
+## outras repetem a malha delas. Usa um gerador só seu.
+func _build_decor(world) -> void:
+	var area = world.area
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var mats = world.mats
+	var terrain = world.terrain
+	var ground := Callable(terrain, "get_height")
+	var models: Array[Node3D] = []
+	var max_r: float = area.clearing_radius - 2.0
+	var placed := 0
+	for _attempt in area.decor_trees * 8:
+		if placed >= area.decor_trees:
+			break
+		var a := rng.randf() * TAU
+		var pos := Vector2(cos(a), sin(a)) * sqrt(rng.randf_range(16.0, max_r * max_r))
+		if not _spot_ok(world, pos, 2.6, 2.2, 0.5):
+			continue
+		var origin := Vector3(pos.x, terrain.get_height(pos.x, pos.y) - 0.05, pos.y)
+		var tree: Node3D
+		if area.decor_models > 0 and models.size() >= area.decor_models:
+			tree = models[rng.randi() % models.size()].duplicate()
+		else:
+			tree = Props.build_tree(_sub_rng(rng), mats, "cerrado", 1.0, origin, ground)
+			if area.decor_models > 0:
+				models.append(tree)
+		tree.scale = Vector3.ONE * rng.randf_range(0.85, 1.25)
+		_put(tree, origin, rng)
+		obstacles.append(Vector3(pos.x, pos.y, 0.5))
+		trees.append(tree)
+		placed += 1
+	print("[peso] árvores de enfeite: %d" % placed)
 
 
 ## Gerador separado para a forma de cada objeto: assim o mapa não muda de

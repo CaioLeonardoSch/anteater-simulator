@@ -385,6 +385,15 @@ interface (capturas limpas do cenário) ·
 capturas (numa janela de 1600x900) · `--quit` fecha depois · `--stats` mostra
 FPS, formigas vivas e o tempo gasto por quadro.
 
+Para medir o desempenho (o teste de peso, `docs/teste-de-peso.md`):
+`--volta=arquivo.csv` faz uma volta de medição sozinha e anota uma linha por
+lugar · `--lugares=nome@x,z,rumo,inclinação|...` escolhe os lugares ·
+`--render-size=3440x1440` desenha nesse tamanho · `--jogar=SEG` mede o clique
+em Jogar · `--tempos` mostra quanto demora cada parte da montagem ·
+`--peso=N` troca a clareira por uma área de teste de uns 250 m com N insetos
+(não salva nada). Todas estão explicadas no começo de
+`scripts/autoload/dev_tools.gd`.
+
 ## Créditos
 
 - Fontes **Alegreya Sans** e **Alegreya SC**: The Alegreya Sans Project Authors e

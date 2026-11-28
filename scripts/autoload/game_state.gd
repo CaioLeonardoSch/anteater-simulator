@@ -1171,6 +1171,9 @@ func _load_record() -> void:
 
 
 func _save_record() -> void:
+	# A área do teste de peso não mexe nos recordes nem nas conquistas.
+	if DevTools.peso > 0:
+		return
 	var cfg := ConfigFile.new()
 	cfg.load(RECORD_PATH)
 	cfg.set_value("records", "best_time_%d" % goal, best_time)
@@ -1312,7 +1315,7 @@ func slot_summary(s: int) -> Dictionary:
 
 
 func write_saved_game(data: Dictionary) -> void:
-	if DevTools.autoplay and not DevTools.args.has("allow-save"):
+	if (DevTools.autoplay and not DevTools.args.has("allow-save")) or DevTools.peso > 0:
 		return
 	data["saved_at"] = Time.get_unix_time_from_system()
 	_save_record()

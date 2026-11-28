@@ -118,6 +118,10 @@ func _ready() -> void:
 func _build_game() -> void:
 	world = World.new()
 	world.name = "World"
+	if DevTools.peso > 0:
+		# Teste de peso (docs/teste-de-peso.md, passo 4): a área grande no lugar da clareira.
+		world.area = load("res://scripts/world/peso_area.gd").make(DevTools.peso, DevTools.peso_trail,
+			DevTools.peso_roam, DevTools.peso_trees, DevTools.peso_models)
 	# O Main roda sempre (menus), mas o mundo, as formigas e o tamanduá param na pausa.
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
@@ -133,6 +137,9 @@ func _build_game() -> void:
 	swarm.setup(world, colony)
 	colony.setup(world, swarm)
 	colony.active = true
+	DevTools.mark("formigas")
+	if DevTools.peso > 0 or DevTools.args.has("tempos"):
+		_print_split()
 	player = Player.new()
 	player.name = "Anteater"
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -177,6 +184,7 @@ func _build_game() -> void:
 	tab_ui.closed.connect(_close_tree)
 	# Foto da clareira vista de cima para o mapa (enquanto a tela ainda está escura).
 	tab_ui.map_view.take_shot()
+	DevTools.mark("tamanduá, interface e foto do mapa")
 	ui.move_child(menus, -1)
 	menus.setup_stats(world, colony)
 	menus.play_pressed.connect(_on_play_pressed)
@@ -299,6 +307,22 @@ func _start_play() -> void:
 			if DevTools.args.open == "all" or nest.index == int(DevTools.args.open):
 				for ci in nest.chambers.size():
 					colony.open_chamber(nest, ci)
+
+
+## Testes (--peso, --tempos): quantos insetos ficaram em cada peça (trilhas, passeando em
+## volta das câmaras do campo e morando nas câmaras).
+func _print_split() -> void:
+	var on_trails := 0
+	var roaming := 0
+	var residents := 0
+	var chambers := 0
+	for nest in world.nests:
+		on_trails += nest.pool
+		roaming += nest.roamers_left()
+		residents += nest.residents_left()
+		chambers += nest.chambers.size()
+	print("[formigas] repartidos: %d nas trilhas, %d passeando, %d nas câmaras (%d câmaras, %d formigueiros, %d trilhas)" % [
+		on_trails, roaming, residents, chambers, world.nests.size(), world.trails.trails.size()])
 
 
 ## Continua o jogo salvo (ou começa um novo, se não houver).

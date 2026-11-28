@@ -134,6 +134,19 @@ buscamos, no espírito delas:
   longe, a barriga ronca, e ele decide comer e ir até lá.
 - **Foco agora:** a demo (área 1) e o refinamento dela.
 
+### O modo Cupinzeiro (uma área gigante), planejado em 27 e 28/11/2026
+
+Um segundo modo, escolhido em **Jogar** ao lado do jogo de hoje, que no menu
+passa a se chamar **Clareira** e continua como está. No estilo dos
+incrementais em 1ª pessoa de novembro de 2026: **uma área só, gigante** (uns
+250 m), num mapa à parte, com um começo parecido com a área 1, uma mata
+densa e escura (a maior parte) e o cupinzeiro gigante, que dá para subir por
+dentro, andar por andar, comendo os cupins das salas. Ele fica no lugar das
+áreas 2 a 4. Começa com 300 mil insetos (um teste de peso diz o número
+final), com a economia de hoje sem mudanças, sem automação, mapa aberto com
+trava por força, de 4 a 6 horas. **Ainda não foi feito**; o plano e as
+decisões estão em [`modo-cupinzeiro.md`](modo-cupinzeiro.md).
+
 ### A área 1 (a demo), decidida em 02/11/2026
 
 - **Tamanho:** cerca de 50 m de um lado ao outro (era 120 m até 08/11/2026). Em volta, no
@@ -470,11 +483,14 @@ Ainda a ajustar:
 
 ## 5. Ainda em aberto
 
+- **Modo Cupinzeiro:** quantos insetos ele vai ter (o teste de peso diz) e o
+  que fazer quando a árvore de habilidades acabar (os testes dizem); a lista
+  está na seção 13 de [`modo-cupinzeiro.md`](modo-cupinzeiro.md).
 - **O vídeo de abertura:** o tamanduá acordando na caverna (fica para depois).
-- **A formiga das árvores (área 2):** que espécie é, e qual habilidade leva até
-  ela: a Escalada ou um nível das Garras que escala ou quebra a árvore.
-- **Os cupins (áreas 3 e 4):** como são os ninhos (câmaras, rainha?) e como é
-  subir no cupinzeiro gigante.
+- **A formiga das árvores e os cupins:** passaram para o modo Cupinzeiro, que
+  fica no lugar das áreas 2 a 4: a proposta (formiga de embaúba,
+  formiga-carpinteira, ninhos de papelão, murundus e o cupinzeiro por dentro)
+  está em [`modo-cupinzeiro.md`](modo-cupinzeiro.md).
 - **A "outra floresta":** era a ideia anterior para depois do Cerrado. Com o
   mapa todo no cerrado, fica de fora? (As lagoas já entraram, só de enfeite.)
 - **Quintal urbano:** quando entra, e se o Focinho volta com ele.
@@ -815,3 +831,11 @@ acertar a duração com testes.
 | 18/11/2026 | Jogo salvo | Versão 8 | Versão 9; a 8 abre e é convertida (marcos renumerados, os ninhos já limpos valem o bônus, Cavar fundo 1 comprado volta como presente com os 60 pontos devolvidos, o cartão de objetivo recomeça pulando o que já está feito) |
 | 23/11/2026 | Coleção | Valia para todos os jogos salvos | É de cada jogo salvo (um jogo novo começa com ela vazia). A primeira vez que cada formiga é achada, em qualquer jogo, conta para duas conquistas novas: Baile à fantasia (a primeira) e Coleção da clareira (as 6 da área 1). Comer uma Formiga Noel também conta como achar: 2 formigas do campo saem de chapéu em todo jogo, e a língua podia pegar uma de longe |
 | 23/11/2026 | Tab | "Mapa e habilidades"; a Coleção só abria pelo Tab | **Caderno**, o nome comum das três abas; **C** abre a Coleção, como M o mapa e H as habilidades |
+| 27/11/2026 | Modo Cupinzeiro (plano) | Só o jogo de hoje, com as 4 áreas em sequência | Um segundo modo, num mapa à parte, com uma área só, gigante (uns 250 m: começo como a área 1, mata densa e escura, cupinzeiro gigante com andares e salas por dentro), no lugar das áreas 2 a 4. Plano em [`modo-cupinzeiro.md`](modo-cupinzeiro.md) |
+| 27/11/2026 | Modo Cupinzeiro: fim e ritmo | — | Meta com fim (acaba ao comer a rainha-mãe, o último cupim do cupinzeiro), sem automação, 4 a 6 horas |
+| 27/11/2026 | Modo Cupinzeiro: mapa | — | Mapa aberto desde o começo; o que segura é a força (os ninhos maiores e as salas pedem níveis mais altos) |
+| 27/11/2026 | Modo Cupinzeiro: cupinzeiro e árvores | — | Os andares sobem a torre, com a rainha-mãe no topo; nos ninhos altos das árvores o tamanduá empina e as garras rasgam troncos ou sacodem a árvore (sem escalada) |
+| 27/11/2026 | Modo Cupinzeiro: insetos na tela | Cada formiga anda sozinha (05/11/2026) | Continua: na tela, cada inseto é um só; só o que está fora da tela ou longe vira número |
+| 28/11/2026 | Os dois modos | Jogar começava o jogo (ou abria os jogos salvos) | Jogar abre a escolha entre **Clareira** (o jogo de hoje, que continua como está) e **Cupinzeiro** (o modo novo); cada um com os seus 3 jogos salvos |
+| 28/11/2026 | Modo Cupinzeiro: insetos e economia | — | 300 mil insetos para começar (um teste de peso diz o número final: 300 mil, 500 mil ou 1 milhão). A economia é a de hoje, sem mudanças até testar: os mesmos preços e marcos; só cai o cadeado de "Área 2", e entram Empinar, Sacudir e Rasgar, comprados na árvore |
+| 28/11/2026 | Modo Cupinzeiro: conteúdo | — | Uma área nova e maior (a clareira não é reaproveitada); na mata, tronco caído, árvore oca e ninho de papelão no galho (sem a correição); 12 colecionáveis, só coleção; o fim termina ali (a vista do topo, as estatísticas e a volta ao menu) |

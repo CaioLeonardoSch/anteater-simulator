@@ -46,6 +46,11 @@ const ROAM_SPEED := TRAIL_SPEED
 const HAT_CHANCE := 0.0000625
 ## Some no buraco (trilha: perto do olheiro; passeio: perto da câmara).
 const TRAIL_HIDE_S := 0.2
+## Na ponta do arbusto a trilha continua mais TRAIL_TAIL m para dentro, embaixo
+## das folhas; passando TRAIL_TAIL_HIDE da ponta a formiga some (e vira lá dentro,
+## sem ninguém ver).
+const TRAIL_TAIL := 0.45
+const TRAIL_TAIL_HIDE := 0.2
 const ROAM_HIDE_RHO := 0.15
 ## Câmara com buraco de verdade: a formiga só some depois de afundar nele.
 const ROAM_HIDE_HOLE := 0.02
@@ -237,14 +242,15 @@ func _add_trail_chunk(ti: int, t, n: int, rng: RandomNumberGenerator) -> void:
 	var ch := _new_chunk(TRAIL, ti, n)
 	ch.trail = t
 	var length: float = t.length
+	var walk := length + TRAIL_TAIL
 	for i in n:
 		var o := i * STRIDE
 		var speed := TRAIL_SPEED * rng.randf_range(0.85, 1.15)
 		var tint := rng.randf_range(0.88, 1.12)
 		ch.buf[o] = ti
-		ch.buf[o + 1] = length
+		ch.buf[o + 1] = walk
 		ch.buf[o + 2] = rng.randf()
-		ch.buf[o + 3] = speed / (2.0 * length)
+		ch.buf[o + 3] = speed / (2.0 * walk)
 		ch.buf[o + 4] = rng.randf_range(-t.spread, t.spread)
 		ch.buf[o + 5] = WORKER_SIZE * rng.randf_range(0.92, 1.08)
 		ch.buf[o + 6] = float(rng.randi() % 1024)
@@ -252,7 +258,7 @@ func _add_trail_chunk(ti: int, t, n: int, rng: RandomNumberGenerator) -> void:
 		ch.buf[o + 8] = 1.0
 		ch.buf[o + 9] = 0.0
 		ch.buf[o + 10] = speed
-		ch.buf[o + 11] = 0.0
+		ch.buf[o + 11] = TRAIL_TAIL
 		ch.buf[o + 12] = tint
 		ch.buf[o + 13] = tint
 		ch.buf[o + 14] = tint
@@ -440,15 +446,14 @@ func ant_state(ch: Chunk, i: int, even_hidden: bool = false) -> Vector4:
 	var t := time
 	var seed := b[o + 6]
 	if ch.kind == TRAIL:
-		var length := b[o + 1]
 		var q := fposmod(b[o + 2] + t * b[o + 3], 1.0)
 		var going := q < 0.5
-		var s := (2.0 * q if going else 2.0 - 2.0 * q) * length
-		if s < TRAIL_HIDE_S:
+		var s := (2.0 * q if going else 2.0 - 2.0 * q) * b[o + 1]
+		if _trail_hidden(b, o, s):
 			return Vector4(0, 0, 0, INF)
 		var tr = ch.trail
 		var lat := b[o + 4] + 0.03 * sin(t * 1.3 + seed * 0.039)
-		var p2: Vector2 = tr.point_at(s) + tr.side_at(s) * lat
+		var p2: Vector2 = _trail_xz(tr, b, o, s, lat)
 		var fwd: Vector2 = tr.dir_at(s) * (1.0 if going else -1.0)
 		var f := clampf(s / TrailNetwork.STEP, 0.0, tr.heights.size() - 1.001)
 		var k := int(f)
@@ -488,6 +493,18 @@ func ant_state(ch: Chunk, i: int, even_hidden: bool = false) -> Vector4:
 	if b[o + 16] > 0.0:
 		y += home_lift(Vector4(b[o + 16], b[o + 17], b[o + 18], b[o + 19]), p2 - Vector2(b[o], b[o + 1]))
 	return Vector4(p2.x, y, p2.y, atan2(-dp.x, -dp.y))
+
+
+## Trilha: some no olheiro e dentro do arbusto (b[o + 1] = trilha + TRAIL_TAIL,
+## b[o + 11] = TRAIL_TAIL).
+static func _trail_hidden(b: PackedFloat32Array, o: int, s: float) -> bool:
+	return s < TRAIL_HIDE_S or s > b[o + 1] - b[o + 11] + TRAIL_TAIL_HIDE
+
+
+## Ponto da trilha em `s`; depois da ponta, segue reto para dentro do arbusto.
+static func _trail_xz(tr, b: PackedFloat32Array, o: int, s: float, lat: float) -> Vector2:
+	var over := maxf(s - (b[o + 1] - b[o + 11]), 0.0)
+	return tr.point_at(s) + tr.side_at(s) * lat + tr.dir_at(s) * over
 
 
 ## Até onde a formiga que passeia chega perto do meio antes de sumir.
@@ -542,10 +559,10 @@ func ant_xz(ch: Chunk, i: int) -> Vector2:
 	if ch.kind == TRAIL:
 		var q := fposmod(b[o + 2] + t * b[o + 3], 1.0)
 		var s := (2.0 * q if q < 0.5 else 2.0 - 2.0 * q) * b[o + 1]
-		if s < TRAIL_HIDE_S:
+		if _trail_hidden(b, o, s):
 			return Vector2.INF
 		var lat := b[o + 4] + 0.03 * sin(t * 1.3 + seed * 0.039)
-		return ch.trail.point_at(s) + ch.trail.side_at(s) * lat
+		return _trail_xz(ch.trail, b, o, s, lat)
 	var raw := _roam_raw(b, o)
 	if raw == Vector2.INF:
 		return Vector2.INF

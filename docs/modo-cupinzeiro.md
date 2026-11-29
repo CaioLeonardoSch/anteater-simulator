@@ -22,7 +22,9 @@ contas feitas aqui, sem medir.
 - **Primeiro, o teste de peso**: a área nova, de uns 250 m, ainda simples,
   com **300 mil insetos** andando como no jogo de hoje. Na mesma proporção da
   área 1, seriam umas 165 mil andando ao mesmo tempo, 30 vezes o de hoje. O
-  número final (300 mil, 500 mil ou 1 milhão) sai desse teste.
+  número final (300 mil, 500 mil ou 1 milhão) sai desse teste. **Feito em
+  28/11/2026** (seção 15); em 29/11 o Caio decidiu ficar em **300 mil**, na
+  proporção 10/20/70.
 - **A economia é a de hoje**, que ainda não foi testada: os mesmos preços, os
   mesmos marcos e 10 insetos = 1 ponto. No modo Cupinzeiro só cai o cadeado de
   "Área 2", e entram os três gestos que a mata pede (Empinar, Sacudir e
@@ -60,6 +62,7 @@ contas feitas aqui, sem medir.
 | 27/11 | Insetos na tela | **Cada um é um só**; juntar em número só o que não está na tela e o que está longe |
 | 28/11 | Os dois modos | O jogo de hoje se mantém; em **Jogar**, escolhe-se **Clareira** (o de hoje) ou **Cupinzeiro** (o novo) |
 | 28/11 | Quantos insetos | **300 mil para começar**, para ver se não trava tudo |
+| 29/11 | Quantos insetos, depois do teste de peso | **300 mil**, na proporção **10/20/70**: 10% nas trilhas, 20% passeando e 70% morando nas câmaras (seção 15) |
 | 28/11 | Economia | **A de hoje, sem mudanças**, até testar. Os marcos ficam iguais; só cai o cadeado de "Área 2". Quando a árvore acabar, testar assim e decidir depois |
 | 28/11 | Gestos novos | Empinar, Sacudir e Rasgar **comprados na árvore**, com preços no estilo dos de hoje; o Empinar entra no lugar da Escalada |
 | 28/11 | O começo | **Uma área nova e maior**; a clareira da área 1 não é reaproveitada |
@@ -156,8 +159,8 @@ Cupinzeiro não tem, como o Punch The Walls.
 
 ### 7.1 A meta e o fim
 
-- **300 mil insetos para começar.** Depois do teste de peso, o número fica
-  em 300 mil, 500 mil ou 1 milhão.
+- **300 mil insetos**, na proporção 10/20/70 (10% nas trilhas, 20% passeando
+  e 70% morando nas câmaras), decidido depois do teste de peso (seção 15).
 - **O fim** chega ao comer a rainha-mãe, no topo do cupinzeiro, que só fica
   exposta quando o cupinzeiro está todo limpo (como a rainha da área 1, que
   só sai depois da corte). O campo e a mata não precisam estar limpos.
@@ -516,7 +519,6 @@ estatísticas que o jogo já mostra.
 
 | Assunto | O que decide | Quando |
 |---|---|---|
-| Quantos insetos (300 mil, 500 mil ou 1 milhão) | O teste de peso | B2 |
 | O que fazer quando a árvore acaba (uns 40 mil insetos) | A fatia jogável e o bot do jogo inteiro | B3 e B7 |
 | Se as 4 a 6 horas pedem mais insetos ou outra economia | O bot do jogo inteiro | B7 |
 | Se o cupinzeiro abre cedo demais (a Cavar fundo 1 chega nos primeiros minutos) | A fatia jogável | B3 |
@@ -717,6 +719,8 @@ de cada lugar, no Média):
 6. **O carregamento** (seção 15.3): 48 s, mais da metade só nos montes.
 
 ### 15.5 Recomendação (quem decide é o Caio)
+
+**Decisão do Caio (29/11/2026): 300 mil, na proporção 10/20/70.**
 
 **Recomendo 300 mil, na proporção 10/20/70** (10% nas trilhas, 20% passeando
 e 70% nas câmaras), **mas só depois de quatro consertos**. Não medi 500 mil

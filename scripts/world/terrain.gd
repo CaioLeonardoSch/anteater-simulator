@@ -24,6 +24,15 @@ var _flat_targets: Array[float] = []
 var flat_zones: Array[Vector4] = []
 ## Depressões (lagoas): Vector4(x, z, raio, profundidade).
 var dips: Array[Vector4] = []
+## Para achar depressa as áreas planas e as depressões perto de um ponto: uma
+## grade de NEAR_CELL m em que cada célula guarda, em ordem, as que podem
+## alcançá-la. A conta de cada ponto é a mesma, na mesma ordem; só deixa de
+## olhar as longe (com 132 formigueiros, olhar todas levava uns 4 s).
+const NEAR_CELL := 8.0
+var _near_n := 0
+var _near_spots: Array[PackedInt32Array] = []
+var _near_zones: Array[PackedInt32Array] = []
+var _near_dips: Array[PackedInt32Array] = []
 
 var mask_data := PackedByteArray()
 var mask_texture: ImageTexture
@@ -49,6 +58,7 @@ func setup(seed_value: int, spots: Array[Vector3], area_config) -> void:
 	noise_ring.seed = seed_value + 99
 	noise_ring.frequency = 0.02
 	flat_spots = spots
+	_near_n = 0
 	_flat_targets.clear()
 	for s in flat_spots:
 		_flat_targets.append(_base_height(s.x, s.y))
@@ -65,25 +75,62 @@ func _base_height(x: float, z: float) -> float:
 
 
 func height_fn(x: float, z: float) -> float:
+	if _near_n == 0:
+		_index_near()
+	var ci := _near_cell(z) * _near_n + _near_cell(x)
 	var h := _base_height(x, z)
-	for i in flat_spots.size():
+	for i in _near_spots[ci]:
 		var s := flat_spots[i]
 		var d := Vector2(x - s.x, z - s.y).length()
 		if d < s.z:
 			var w := 1.0 - smoothstep(s.z * 0.55, s.z, d)
 			h = lerpf(h, _flat_targets[i], w)
-	for f in flat_zones:
+	for j in _near_zones[ci]:
+		var f := flat_zones[j]
 		var d := Vector2(x - f.x, z - f.y).length()
 		if d < f.z:
 			h = lerpf(h, f.w, 1.0 - smoothstep(f.z * 0.55, f.z, d))
 	# Lobos da mesma lagoa se sobrepõem: vale o mais fundo (não somam).
 	var dip := 0.0
-	for dp in dips:
+	for j in _near_dips[ci]:
+		var dp := dips[j]
 		var d := Vector2(x - dp.x, z - dp.y).length()
 		if d < dp.z:
 			var k := 1.0 - (d / dp.z) * (d / dp.z)
 			dip = maxf(dip, dp.w * k * k)
 	return h - dip
+
+
+## Monta a grade de NEAR_CELL m (veja _near_n); é refeita quando entra uma
+## área plana ou uma depressão.
+func _index_near() -> void:
+	_near_n = maxi(int(ceil(size / NEAR_CELL)), 1)
+	_near_spots = _near_lists(flat_spots)
+	_near_zones = _near_lists(flat_zones)
+	_near_dips = _near_lists(dips)
+
+
+## Para cada célula, em ordem, as áreas (x, z, raio) que podem chegar até ela,
+## com meio metro de sobra (os pontos de fora da grade usam a célula da beira).
+func _near_lists(items: Array) -> Array[PackedInt32Array]:
+	var cells: Array[PackedInt32Array] = []
+	for _c in _near_n * _near_n:
+		cells.append(PackedInt32Array())
+	for k in items.size():
+		var it = items[k]
+		var r: float = it.z + 0.5
+		var x0 := _near_cell(it.x - r)
+		var x1 := _near_cell(it.x + r)
+		for cz in range(_near_cell(it.y - r), _near_cell(it.y + r) + 1):
+			for cx in range(x0, x1 + 1):
+				var l := cells[cz * _near_n + cx]
+				l.append(k)
+				cells[cz * _near_n + cx] = l
+	return cells
+
+
+func _near_cell(v: float) -> int:
+	return clampi(int(floor((v + size * 0.5) / NEAR_CELL)), 0, _near_n - 1)
 
 
 ## Altura do relevo antes de qualquer ajuste (para escolher a altura de uma área plana).
@@ -94,11 +141,13 @@ func natural_height(x: float, z: float) -> float:
 ## Deixa o chão plano nessa altura (precisa ser chamado antes de build()).
 func add_flat_zone(x: float, z: float, radius: float, target_y: float) -> void:
 	flat_zones.append(Vector4(x, z, radius, target_y))
+	_near_n = 0
 
 
 ## Afunda o chão numa bacia redonda (lagoa). Antes de build().
 func add_dip(x: float, z: float, radius: float, depth: float) -> void:
 	dips.append(Vector4(x, z, radius, depth))
+	_near_n = 0
 
 
 func build(material: Material) -> void:

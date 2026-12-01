@@ -39,6 +39,11 @@ const TILT_DIST := 30.0
 ## e não desenhadas muito longe (estão dentro do buraco, nem dá para ver).
 const CHAMBER_SIM_LOD_DIST := 20.0
 const CHAMBER_DRAW_DIST := 48.0
+## Tanajuras nas trilhas mais longe que isto (no chão, m) do tamanduá e da
+## câmera: nem são desenhadas (DRAW_DIST), então andam só 1 vez a cada
+## TRAIL_SIM_EVERY passos, de uma vez. Na clareira nenhuma trilha fica tão longe.
+const TRAIL_SIM_FAR := DRAW_DIST + 5.0
+const TRAIL_SIM_EVERY := 8
 const STRIDE := 20
 ## De quantos em quantos passos as formigas de campo conferem se o tamanduá
 ## está perto.
@@ -551,6 +556,9 @@ func _physics_process(delta: float) -> void:
 	var lod_r2 := CHAMBER_SIM_LOD_DIST * CHAMBER_SIM_LOD_DIST
 	var frame := Engine.get_physics_frames()
 	var lod_tick := frame % 4
+	var far_r2 := TRAIL_SIM_FAR * TRAIL_SIM_FAR
+	var cam2 := Vector2(cam_pos.x, cam_pos.z)
+	var far_tick := frame % TRAIL_SIM_EVERY
 	# As de campo perto do tamanduá saem correndo.
 	if frame % FLEE_CHECK_EVERY == 0:
 		_found.clear()
@@ -580,6 +588,11 @@ func _physics_process(delta: float) -> void:
 						_update_chamber(i, delta * 4.0, tp2)
 				else:
 					_update_chamber(i, delta, tp2)
+				continue
+			elif m == Mode.TRAIL and d2 > far_r2 \
+					and Vector2(pos[i].x, pos[i].z).distance_squared_to(cam2) > far_r2:
+				if i % TRAIL_SIM_EVERY == far_tick:
+					_update_trail(i, delta * TRAIL_SIM_EVERY)
 				continue
 		match m:
 			Mode.TRAIL:

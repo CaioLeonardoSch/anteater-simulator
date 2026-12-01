@@ -75,12 +75,24 @@ const ENTER_CHANCE := 0.04
 const PEEK_ENTER_CHANCE := 0.12
 ## Só volta para dentro quem está a menos disto (m) da câmara aberta.
 const ENTER_NEAR := 2.5
+## Grade dos obstáculos: cada formiga solta só confere os perto dela, não os
+## do mapa todo (dá o mesmo resultado, na mesma ordem). Cada célula (m) lista
+## os obstáculos que chegam a menos de OB_MARGIN m dela.
+const OB_CELL := 4.0
+const OB_MARGIN := 1.0
 
 var world
 var colony
 var field: AntField
 var trails: Array = []
 var obstacles: Array[Vector3] = []
+## A grade (veja OB_CELL): células por lado, metade do lado (m), onde começa a
+## lista de cada célula em _ob_list e quantos obstáculos havia ao montar.
+var _ob_n := 0
+var _ob_half := 0.0
+var _ob_start := PackedInt32Array()
+var _ob_list := PackedInt32Array()
+var _ob_count := -1
 
 var alive := PackedByteArray()
 var kind := PackedByteArray()
@@ -193,6 +205,7 @@ func setup(w, col) -> void:
 	obstacles = w.vegetation.blockers.duplicate()
 	for t in w.vegetation.trees:
 		obstacles.append(Vector3(t.position.x, t.position.z, w.vegetation.TRUNK))
+	_build_obstacle_grid()
 	for arr in [alive, kind, mode, carry]:
 		arr.resize(CAPACITY)
 		arr.fill(0)
@@ -661,15 +674,9 @@ func _update_free(i: int, delta: float) -> void:
 	v = v.rotated(randf_range(-2.0, 2.0) * delta)
 	var p2 := Vector2(pos[i].x, pos[i].z) + v * delta
 	# Contorna arbustos, árvores, cupinzeiros e lagoas (pedras e troncos ela sobe).
-	for o in obstacles:
-		var dx := p2.x - o.x
-		var dz := p2.y - o.y
-		var rr := o.z + 0.1
-		var dd := dx * dx + dz * dz
-		if dd < rr * rr and dd > 0.000001:
-			var d := sqrt(dd)
-			p2 = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
-			v = v.slide(Vector2(dx, dz) / d)
+	var pv := _avoid(p2, v)
+	p2 = Vector2(pv.x, pv.y)
+	v = Vector2(pv.z, pv.w)
 	var limit: float = world.walk_limit(p2) - 0.3
 	if p2.length() > limit:
 		p2 = p2.normalized() * limit
@@ -874,6 +881,24 @@ func disperse(i: int, center: Vector2, instant: bool = false, radius: float = WA
 
 ## Empurra o ponto para fora de arbustos, árvores, cupinzeiros e lagoas.
 func _push_out(p2: Vector2) -> Vector2:
+	var c := _ob_cell(p2)
+	if c >= 0:
+		var box := _ob_box(c)
+		var q := p2
+		var inside := true
+		for k in range(_ob_start[c], _ob_start[c + 1]):
+			var o := obstacles[_ob_list[k]]
+			var off := q - Vector2(o.x, o.y)
+			var rr := o.z + 0.1
+			var dd := off.length_squared()
+			if dd < rr * rr and dd > 0.000001:
+				q = Vector2(o.x, o.y) + off / sqrt(dd) * rr
+				if not box.has_point(q):
+					inside = false
+					break
+		if inside:
+			return q
+	# Fora da grade, ou empurrada para longe da célula: confere todos.
 	for o in obstacles:
 		var off := p2 - Vector2(o.x, o.y)
 		var rr := o.z + 0.1
@@ -881,6 +906,98 @@ func _push_out(p2: Vector2) -> Vector2:
 		if dd < rr * rr and dd > 0.000001:
 			p2 = Vector2(o.x, o.y) + off / sqrt(dd) * rr
 	return p2
+
+
+## Desvia dos obstáculos (como _push_out) e faz a velocidade deslizar neles.
+## Devolve Vector4(x, z, velocidade x, velocidade z).
+func _avoid(p2: Vector2, v: Vector2) -> Vector4:
+	var c := _ob_cell(p2)
+	if c >= 0:
+		var box := _ob_box(c)
+		var q := p2
+		var w := v
+		var inside := true
+		for k in range(_ob_start[c], _ob_start[c + 1]):
+			var o := obstacles[_ob_list[k]]
+			var dx := q.x - o.x
+			var dz := q.y - o.y
+			var rr := o.z + 0.1
+			var dd := dx * dx + dz * dz
+			if dd < rr * rr and dd > 0.000001:
+				var d := sqrt(dd)
+				q = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
+				w = w.slide(Vector2(dx, dz) / d)
+				if not box.has_point(q):
+					inside = false
+					break
+		if inside:
+			return Vector4(q.x, q.y, w.x, w.y)
+	# Fora da grade, ou empurrada para longe da célula: confere todos.
+	for o in obstacles:
+		var dx := p2.x - o.x
+		var dz := p2.y - o.y
+		var rr := o.z + 0.1
+		var dd := dx * dx + dz * dz
+		if dd < rr * rr and dd > 0.000001:
+			var d := sqrt(dd)
+			p2 = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
+			v = v.slide(Vector2(dx, dz) / d)
+	return Vector4(p2.x, p2.y, v.x, v.y)
+
+
+## Monta a grade dos obstáculos (veja OB_CELL). Cada célula lista os
+## obstáculos na ordem de `obstacles`.
+func _build_obstacle_grid() -> void:
+	_ob_count = obstacles.size()
+	var extent := 0.0
+	for o in obstacles:
+		extent = maxf(extent, maxf(absf(o.x), absf(o.y)) + o.z + 0.1 + OB_MARGIN)
+	_ob_n = maxi(int(ceil(extent * 2.0 / OB_CELL)), 1)
+	_ob_half = _ob_n * OB_CELL * 0.5
+	var cells := _ob_n * _ob_n
+	# As células que cada obstáculo cobre (x0, z0, x1, z1) e quantos há em cada uma.
+	var spans := PackedInt32Array()
+	spans.resize(obstacles.size() * 4)
+	_ob_start.resize(cells + 1)
+	_ob_start.fill(0)
+	for k in obstacles.size():
+		var o := obstacles[k]
+		var r := o.z + 0.1 + OB_MARGIN
+		spans[k * 4] = clampi(int(floor((o.x - r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		spans[k * 4 + 1] = clampi(int(floor((o.y - r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		spans[k * 4 + 2] = clampi(int(floor((o.x + r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		spans[k * 4 + 3] = clampi(int(floor((o.y + r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		for cz in range(spans[k * 4 + 1], spans[k * 4 + 3] + 1):
+			for cx in range(spans[k * 4], spans[k * 4 + 2] + 1):
+				_ob_start[cz * _ob_n + cx + 1] += 1
+	for c in cells:
+		_ob_start[c + 1] += _ob_start[c]
+	_ob_list.resize(_ob_start[cells])
+	var at := _ob_start.duplicate()
+	for k in obstacles.size():
+		for cz in range(spans[k * 4 + 1], spans[k * 4 + 3] + 1):
+			for cx in range(spans[k * 4], spans[k * 4 + 2] + 1):
+				var c := cz * _ob_n + cx
+				_ob_list[at[c]] = k
+				at[c] += 1
+
+
+## Célula da grade dos obstáculos em p2 (-1 = fora dela).
+func _ob_cell(p2: Vector2) -> int:
+	if _ob_count != obstacles.size():
+		_build_obstacle_grid()
+	var cx := int(floor((p2.x + _ob_half) / OB_CELL))
+	var cz := int(floor((p2.y + _ob_half) / OB_CELL))
+	if cx < 0 or cz < 0 or cx >= _ob_n or cz >= _ob_n:
+		return -1
+	return cz * _ob_n + cx
+
+
+## Onde a lista da célula c vale: a célula e mais meia margem em volta. Um
+## obstáculo que alcança um ponto daqui está na lista.
+func _ob_box(c: int) -> Rect2:
+	var lo := Vector2(c % _ob_n, c / _ob_n) * OB_CELL - Vector2.ONE * (_ob_half + OB_MARGIN * 0.5)
+	return Rect2(lo, Vector2.ONE * (OB_CELL + OB_MARGIN))
 
 
 ## Câmara recém-aberta: as moradoras saem correndo para longe do tamanduá.

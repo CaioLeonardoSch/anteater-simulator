@@ -163,6 +163,7 @@ func build() -> void:
 	for nest in nests:
 		nest.position = Vector3(nest.center2.x, terrain.get_height(nest.center2.x, nest.center2.y), nest.center2.y)
 		nest.ground = ground_height
+		nest.start_ground = start_ground_height
 		add_child(nest)
 		nest.build(_rng, mats)
 	DevTools.mark("montes dos formigueiros")
@@ -763,6 +764,18 @@ func ground_height(x: float, z: float) -> float:
 		var k := _nest_grid[iz * _nest_grid_n + ix]
 		if k >= 0:
 			h += nests[k].dome_height(x, z)
+	return h
+
+
+## O mesmo chão no começo do jogo: os montes sem nenhuma câmara aberta.
+func start_ground_height(x: float, z: float) -> float:
+	var h := terrain.get_height(x, z)
+	var ix := int(floor(x / NEST_GRID_CELL)) + _nest_grid_n / 2
+	var iz := int(floor(z / NEST_GRID_CELL)) + _nest_grid_n / 2
+	if ix >= 0 and iz >= 0 and ix < _nest_grid_n and iz < _nest_grid_n:
+		var k := _nest_grid[iz * _nest_grid_n + ix]
+		if k >= 0:
+			h += nests[k].start_height(x, z)
 	return h
 
 

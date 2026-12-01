@@ -94,7 +94,10 @@ class Chamber extends RefCounted:
 		var t := clampf((p2 - pos2).dot(ax), -half_len, half_len)
 		return p2.distance_to(pos2 + ax * t) - radius
 	var cap: Node3D
+	## O buraco aberto: só existe depois que a câmara abre (veja _pit_of).
 	var pit: Node3D
+	## Onde o gerador do visual estava quando chegou a vez deste buraco.
+	var pit_state := 0
 
 
 var index := 0
@@ -125,6 +128,10 @@ var used_ai_model := false
 ## Altura do chão (terreno + montes), dada pelo mundo: as câmaras do campo
 ## ficam no chão de verdade, e não na altura do monte.
 var ground: Callable
+## O mesmo chão no começo do jogo, sem nenhuma câmara aberta (é nele que os
+## buracos das câmaras são montados, na hora de abrir).
+var start_ground: Callable
+var _pit_building := false
 var _noise := FastNoiseLite.new()
 var _mats
 var _flowers: MultiMeshInstance3D
@@ -177,6 +184,14 @@ func dome_height(x: float, z: float) -> float:
 			if c.opened and not c.satellite and not c.royal:
 				h += _pit_offset(c, lp)
 	return h
+
+
+## Altura do monte no começo do jogo: a de dome_height antes de abrir câmara.
+func start_height(x: float, z: float) -> float:
+	var lp := Vector2(x - center2.x, z - center2.y)
+	if lp.length_squared() >= radius * radius:
+		return 0.0
+	return _mound_shape(lp)
 
 
 ## Buraco do monte desmanchado: fundo no meio, um degrau, um patamar, outro
@@ -312,10 +327,17 @@ func build(rng: RandomNumberGenerator, mats) -> void:
 		_mound = _build_procedural(vr, mats)
 	add_child(_mound)
 	for c in chambers:
-		# O buraco da rainha só é montado quando o monte é desmanchado.
-		c.pit = Node3D.new() if c.royal else _build_pit(c, vr, mats)
-		c.pit.visible = false
-		add_child(c.pit)
+		# O buraco da rainha só é montado quando o monte é desmanchado; o das
+		# outras, quando a câmara abre (montar todos aqui levava segundos com
+		# muitos formigueiros). Aqui ele só gasta os números do gerador, para
+		# as tampas saírem iguais.
+		if c.royal:
+			c.pit = Node3D.new()
+			c.pit.visible = false
+			add_child(c.pit)
+		else:
+			c.pit_state = vr.state
+			_build_pit(c, vr, mats, true)
 		c.cap = _build_cap(c, vr, mats)
 		add_child(c.cap)
 	_collision = _build_collision()
@@ -517,7 +539,7 @@ func open_chamber(ci: int, instant: bool = false) -> void:
 	if c.royal:
 		_dig_out(c, instant)
 		return
-	c.pit.visible = true
+	_pit_of(c).visible = true
 	if not c.satellite and not used_ai_model:
 		# O monte ganha o buraco (por baixo da panela) e o chão acompanha.
 		(_mound as MeshInstance3D).mesh = MeshBuilder.with_lods(_mound_surface())
@@ -542,7 +564,8 @@ func _dig_out(royal: Chamber, instant: bool) -> void:
 			continue
 		c.opened = true
 		c.cap.visible = false
-		c.pit.visible = false
+		if c.pit:
+			c.pit.visible = false
 	royal.cap.visible = false
 	royal.pit.queue_free()
 	royal.pit = _build_crater()
@@ -627,13 +650,27 @@ func _layer_hue(depth: float, wobble: float) -> Color:
 	return h.lerp(LAYER_YELLOW, smoothstep(0.17, 0.25, z))
 
 
+## O buraco da câmara, montado na primeira vez que é pedido. Sai igual ao que
+## era montado junto com o monte: o gerador volta para onde estava naquela
+## hora, e o chão é o do começo do jogo (sem as câmaras que já abriram).
+func _pit_of(c: Chamber) -> Node3D:
+	if c.pit == null:
+		var r := RandomNumberGenerator.new()
+		r.state = c.pit_state
+		_pit_building = true
+		c.pit = _build_pit(c, r, _mats)
+		_pit_building = false
+		c.pit.visible = false
+		add_child(c.pit)
+	return c.pit
+
+
 ## Câmara aberta. Rasa: panela pouco funda, um ou dois túneis no chão, um
 ## tufo de fungo e pouca terra em volta. Funda: parede quase em pé com as
 ## camadas de terra, túneis na parede, o jardim de fungo grande e torrões
-## grandes em volta.
-func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
-	var pivot := Node3D.new()
-	pivot.name = "Pit"
+## grandes em volta. Com `dry`, só gasta os números do gerador (e marca os
+## túneis), sem montar nada: é o que a montagem do monte faz (veja _pit_of).
+func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats, dry := false) -> Node3D:
 	var dims := _pit_dims(c)
 	var deep := dims.x > 0.2
 	var rings := 22 if deep else 16
@@ -656,58 +693,56 @@ func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 		tunnels.append(Vector3(p.x, p.y, rng.randf_range(0.08, 0.1) if deep else rng.randf_range(0.075, 0.09)))
 	c.tunnels = tunnels
 	var b := MeshBuilder.new()
-	for i in rings + 1:
-		var t := t_out * pow(float(i) / rings, 0.9)
-		for j in (1 if i == 0 else segs):
-			var a := TAU * j / segs
-			var lp := c.local + Vector2(cos(a), sin(a)) * t * c.radius
-			var off := _pit_offset(c, lp)
-			var tn := _pit_t(c, lp)
-			var floor_k := 1.0 - smoothstep(dims.z, 1.0, tn)
-			var y := _surf(lp) + off + fn.get_noise_2d(lp.x * 4.0, lp.y * 4.0) * 0.015 * floor_k
-			var depth := maxf(-off, 0.0)
-			var lum: float
-			var hue: Color
-			if deep:
-				lum = lerpf(0.3, 0.12, clampf(depth / dims.x, 0.0, 1.0))
-				hue = _layer_hue(depth, fn.get_noise_2d(lp.x * 6.0 + 11.0, lp.y * 6.0) * 0.03)
-			else:
-				lum = lerpf(0.32, 0.2, floor_k)
-				hue = LAYER_TOP.lerp(LAYER_RED, floor_k * 0.6)
-			var dark := 0.0
-			for tu in tunnels:
-				var dt := lp.distance_to(Vector2(tu.x, tu.y))
-				dark = maxf(dark, 1.0 - smoothstep(tu.z * 0.55, tu.z * 1.05, dt))
-				y -= 0.06 * (1.0 - smoothstep(0.0, tu.z, dt))
-			lum = lerpf(lum, 0.03, dark)
-			var col := _dug(lum, hue.lerp(Color.WHITE, dark))
-			# A terra tirada em volta é terra fofa (a mesma do monte), mais clara.
-			b.color = col.lerp(Color(0.97, 0.94, 0.88), smoothstep(0.96, 1.1, tn))
-			y += 0.004 + 0.01 * (1.0 - smoothstep(1.3, t_out, t))
-			b.add_vertex(Vector3(lp.x, y, lp.y), Vector3.UP)
-	for j in segs:
-		b.add_tri(0, 1 + (j + 1) % segs, 1 + j)
-	for i in range(1, rings):
-		var r0 := 1 + (i - 1) * segs
-		var r1 := 1 + i * segs
+	if not dry:
+		for i in rings + 1:
+			var t := t_out * pow(float(i) / rings, 0.9)
+			for j in (1 if i == 0 else segs):
+				var a := TAU * j / segs
+				var lp := c.local + Vector2(cos(a), sin(a)) * t * c.radius
+				var off := _pit_offset(c, lp)
+				var tn := _pit_t(c, lp)
+				var floor_k := 1.0 - smoothstep(dims.z, 1.0, tn)
+				var y := _surf(lp) + off + fn.get_noise_2d(lp.x * 4.0, lp.y * 4.0) * 0.015 * floor_k
+				var depth := maxf(-off, 0.0)
+				var lum: float
+				var hue: Color
+				if deep:
+					lum = lerpf(0.3, 0.12, clampf(depth / dims.x, 0.0, 1.0))
+					hue = _layer_hue(depth, fn.get_noise_2d(lp.x * 6.0 + 11.0, lp.y * 6.0) * 0.03)
+				else:
+					lum = lerpf(0.32, 0.2, floor_k)
+					hue = LAYER_TOP.lerp(LAYER_RED, floor_k * 0.6)
+				var dark := 0.0
+				for tu in tunnels:
+					var dt := lp.distance_to(Vector2(tu.x, tu.y))
+					dark = maxf(dark, 1.0 - smoothstep(tu.z * 0.55, tu.z * 1.05, dt))
+					y -= 0.06 * (1.0 - smoothstep(0.0, tu.z, dt))
+				lum = lerpf(lum, 0.03, dark)
+				var col := _dug(lum, hue.lerp(Color.WHITE, dark))
+				# A terra tirada em volta é terra fofa (a mesma do monte), mais clara.
+				b.color = col.lerp(Color(0.97, 0.94, 0.88), smoothstep(0.96, 1.1, tn))
+				y += 0.004 + 0.01 * (1.0 - smoothstep(1.3, t_out, t))
+				b.add_vertex(Vector3(lp.x, y, lp.y), Vector3.UP)
 		for j in segs:
-			var j1 := (j + 1) % segs
-			b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
-	b.recompute_normals()
+			b.add_tri(0, 1 + (j + 1) % segs, 1 + j)
+		for i in range(1, rings):
+			var r0 := 1 + (i - 1) * segs
+			var r1 := 1 + i * segs
+			for j in segs:
+				var j1 := (j + 1) % segs
+				b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
+		b.recompute_normals()
 	# Torrões da terra tirada, espalhados em volta.
 	var nclods := 26 if deep else (22 if c.satellite else 14)
 	for _k in nclods:
 		var a := rng.randf() * TAU
 		var lp := c.local + Vector2(cos(a), sin(a)) * rng.randf_range(1.0, 1.4) * c.radius
 		var s := rng.randf_range(0.022, 0.05) if deep else rng.randf_range(0.012, 0.03)
-		var y := _surf(lp) + _pit_offset(c, lp) + 0.012 + s * 0.2
 		b.color = Color(0.86, 0.83, 0.78).lerp(Color(1.0, 0.97, 0.9), rng.randf())
+		if dry:
+			continue
+		var y := _surf(lp) + _pit_offset(c, lp) + 0.012 + s * 0.2
 		b.add_blob(Vector3(lp.x, y, lp.y), Vector3(s, s * 0.7, s), fn, 0.3, 1)
-	var mi := MeshInstance3D.new()
-	mi.name = "Panela"
-	mi.mesh = b.commit(null, mats.nest_soil)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pivot.add_child(mi)
 
 	# Jardim de fungo: esponja clara com pedacinhos de folha.
 	var fb := MeshBuilder.new()
@@ -718,7 +753,16 @@ func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 		var tt := rng.randf_range(0.5, 0.66) if deep else rng.randf_range(0.3, 0.5)
 		var cp := c.local + Vector2(cos(a), sin(a)) * tt * c.radius
 		var size := rng.randf_range(0.1, 0.14) if deep else rng.randf_range(0.06, 0.085)
-		_add_fungus(fb, rng, fn, cp, size, func(p: Vector2) -> float: return _surf(p) + _pit_offset(c, p) + 0.01)
+		_add_fungus(fb, rng, fn, cp, size, func(p: Vector2) -> float: return _surf(p) + _pit_offset(c, p) + 0.01, dry)
+	if dry:
+		return null
+	var pivot := Node3D.new()
+	pivot.name = "Pit"
+	var mi := MeshInstance3D.new()
+	mi.name = "Panela"
+	mi.mesh = b.commit(null, mats.nest_soil)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.add_child(mi)
 	var fungus := MeshInstance3D.new()
 	fungus.name = "Fungo"
 	fungus.mesh = fb.commit(null, mats.nest_fungus)
@@ -729,14 +773,16 @@ func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 
 ## Um tufo do jardim de fungo das saúvas em `cp` (do tamanho `size`): bolotas
 ## de esponja grudadas, com pedacinhos de folha cortada por cima. `floor_at`
-## dá a altura do chão em cada ponto.
+## dá a altura do chão em cada ponto. Com `dry`, só gasta os números do gerador.
 func _add_fungus(fb: MeshBuilder, rng: RandomNumberGenerator, fn: FastNoiseLite, cp: Vector2,
-		size: float, floor_at: Callable) -> void:
+		size: float, floor_at: Callable, dry := false) -> void:
 	for _k in rng.randi_range(3, 5):
 		var p := cp + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * size * 0.55
 		var r := size * rng.randf_range(0.45, 0.7)
-		var y: float = floor_at.call(p)
 		fb.color = Color(0.62, 0.59, 0.5).lerp(Color(0.52, 0.49, 0.4), rng.randf()) * rng.randf_range(0.92, 1.04)
+		if dry:
+			continue
+		var y: float = floor_at.call(p)
 		fb.add_blob(Vector3(p.x, y + r * 0.25, p.y), Vector3(r, r * 0.7, r), fn, 0.35, 2, 2.0, Basis.IDENTITY, -r * 0.2)
 	var leaf_cols: Array[Color] = [Color(0.45, 0.55, 0.25), Color(0.7, 0.66, 0.32), Color(0.48, 0.36, 0.22)]
 	for _k in rng.randi_range(4, 7):
@@ -747,6 +793,8 @@ func _add_fungus(fb: MeshBuilder, rng: RandomNumberGenerator, fn: FastNoiseLite,
 		var dx := Vector3(cos(rot), 0, sin(rot)) * s
 		var dz := Vector3(-sin(rot), 0.25, cos(rot)) * s * 0.6
 		fb.color = leaf_cols[rng.randi() % leaf_cols.size()]
+		if dry:
+			continue
 		var ctr := Vector3(p.x, y, p.y)
 		var i0 := fb.add_vertex(ctr - dx - dz, Vector3.UP)
 		var i1 := fb.add_vertex(ctr + dx - dz, Vector3.UP)
@@ -879,7 +927,12 @@ func chamber_holes(ci: int) -> Array[Vector4]:
 
 
 ## Altura do chão neste ponto, medida a partir da base do formigueiro.
+## Enquanto um buraco é montado (veja _pit_of), é o chão do começo do jogo.
 func _surf(local: Vector2) -> float:
+	if _pit_building:
+		if start_ground.is_valid():
+			return float(start_ground.call(center2.x + local.x, center2.y + local.y)) - position.y
+		return start_height(center2.x + local.x, center2.y + local.y)
 	if ground.is_valid():
 		return float(ground.call(center2.x + local.x, center2.y + local.y)) - position.y
 	return dome_height(center2.x + local.x, center2.y + local.y)

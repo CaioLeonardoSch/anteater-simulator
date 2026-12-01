@@ -1124,6 +1124,7 @@ func _add_olheiro(b: MeshBuilder, rng: RandomNumberGenerator, n: FastNoiseLite, 
 	var rim_h := rh * rim_k
 	var fl := floor_at if floor_at.is_valid() else _surface_h
 	var start := b.vertex_count()
+	var first := b.indices.size()
 	b.color = Color(0.03, 0.03, 0.03)
 	b.add_vertex(Vector3(c2.x, float(fl.call(c2)) + 0.006, c2.y), Vector3.UP)
 	for i in range(1, rings + 1):
@@ -1146,7 +1147,7 @@ func _add_olheiro(b: MeshBuilder, rng: RandomNumberGenerator, n: FastNoiseLite, 
 		for j in segs:
 			var j1 := (j + 1) % segs
 			b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
-	b.recompute_normals(start)
+	b.recompute_normals(start, first)
 	for _k in rng.randi_range(8, 14):
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(1.4, 3.4) * minf(spread / 4.5, 1.0)

@@ -62,23 +62,31 @@ func add_quad(a: int, b: int, c: int, d: int) -> void:
 	add_tri(a, c, d)
 
 
-## Recalcula normais pela média das faces (para malhas deformadas por ruído).
-func recompute_normals(from_vertex: int = 0) -> void:
+## Recalcula normais pela média das faces (para malhas deformadas por ruído),
+## dos vértices a partir de `from_vertex`, com os triângulos que começam neles.
+## `from_index`: o tamanho de `indices` quando o vértice `from_vertex` foi
+## criado. Os triângulos de antes só usam vértices anteriores (ficariam de
+## fora de qualquer jeito), então não precisam ser varridos: sem isso, cada
+## pedaço novo (um torrão, um olheiro) varria a malha inteira de novo.
+func recompute_normals(from_vertex: int = 0, from_index: int = 0) -> void:
 	var acc := PackedVector3Array()
-	acc.resize(verts.size())
-	for i in range(0, indices.size(), 3):
+	acc.resize(maxi(verts.size() - from_vertex, 0))
+	for i in range(from_index, indices.size(), 3):
 		var ia := indices[i]
-		var ib := indices[i + 1]
-		var ic := indices[i + 2]
 		if ia < from_vertex:
 			continue
+		var ib := indices[i + 1]
+		var ic := indices[i + 2]
 		var n := (verts[ic] - verts[ia]).cross(verts[ib] - verts[ia])
-		acc[ia] += n
-		acc[ib] += n
-		acc[ic] += n
-	for i in range(from_vertex, verts.size()):
+		acc[ia - from_vertex] += n
+		# Os de antes de `from_vertex` não mudam (a conta deles se perdia).
+		if ib >= from_vertex:
+			acc[ib - from_vertex] += n
+		if ic >= from_vertex:
+			acc[ic - from_vertex] += n
+	for i in acc.size():
 		if acc[i].length_squared() > 0.0:
-			normals[i] = acc[i].normalized()
+			normals[from_vertex + i] = acc[i].normalized()
 
 
 func commit(mesh: ArrayMesh = null, material: Material = null) -> ArrayMesh:
@@ -220,6 +228,7 @@ func add_blob(center: Vector3, radii: Vector3, noise: FastNoiseLite, amount: flo
 	var pts: PackedVector3Array = ico[0]
 	var tris: PackedInt32Array = ico[1]
 	var start := verts.size()
+	var first := indices.size()
 	for p in pts:
 		var d := 1.0
 		if noise:
@@ -232,7 +241,7 @@ func add_blob(center: Vector3, radii: Vector3, noise: FastNoiseLite, amount: flo
 		add_vertex(center + basis * lp, basis * p, uv)
 	for i in range(0, tris.size(), 3):
 		add_tri(start + tris[i], start + tris[i + 1], start + tris[i + 2])
-	recompute_normals(start)
+	recompute_normals(start, first)
 
 
 ## Pedra lascada e gasta: uma esfera cortada por planos (faces mais retas) e

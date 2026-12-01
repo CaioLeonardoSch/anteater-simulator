@@ -63,7 +63,8 @@ extends Node
 ##     --partes=20,35             % de cada formigueiro nas trilhas e passeando (o resto mora
 ##                                nas câmaras; padrão: a proporção de hoje)
 ##     --arvores=N                árvores de enfeite (padrão 1000)
-##     --modelos=N                só N modelos de árvore, repetidos (padrão: cada uma a sua)
+##     --modelos=N                só N modelos de árvore, repetidos (padrão 20, o teto da
+##                                seção 8.3 do plano do Cupinzeiro; 0 = cada uma a sua)
 
 var args: Dictionary = {}
 var start_mode: String = ""
@@ -86,7 +87,7 @@ var peso := 0
 var peso_trail := 0.2
 var peso_roam := 0.35
 var peso_trees := 1000
-var peso_models := 0
+var peso_models := 20
 var _mark_t := 0
 
 ## Os três lugares da clareira (passo 1 do teste de peso): a caverna do começo,
@@ -172,7 +173,7 @@ func _ready() -> void:
 		peso_trail = float(parts[0]) / 100.0
 		peso_roam = float(parts[1]) / 100.0 if parts.size() > 1 else peso_roam
 	peso_trees = int(args.get("arvores", "1000"))
-	peso_models = int(args.get("modelos", "0"))
+	peso_models = int(args.get("modelos", "20"))
 	_quit_when_done = args.has("quit")
 	_quit_after = float(args.get("quit-after", "-1"))
 	_stats = args.has("stats")

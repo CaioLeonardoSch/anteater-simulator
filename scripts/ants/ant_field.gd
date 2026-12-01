@@ -94,10 +94,16 @@ class Chunk extends RefCounted:
 	var reach := 0.0
 	## Para achar depressa as formigas da trilha perto de um ponto.
 	var near := PackedByteArray()
+	## Trilha: até onde uma formiga visível fica do ponto da trilha do s dela (m).
+	var pad := 0.0
 	## Camadas de perto: quando e de onde foram separadas (-1 = vazias).
 	var sorted_at := -INF
 	var sorted_cam := Vector3.INF
 	var near_on := false
+	## Fração (de 0,5 a 1) de SORT_EVERY e SORT_MOVE depois da qual este grupo
+	## separa de novo. Cada grupo tem a sua, para não separarem todos no mesmo
+	## quadro; separar antes não muda a imagem (só sobra folga).
+	var sort_k := 1.0
 	## Sombra das formigas de perto (camadas 0 e 1), feita com malhas simples
 	## (a sombra é pequena; a malha detalhada só aparece na imagem).
 	var shadow_mms: Array[MultiMesh] = []
@@ -273,6 +279,12 @@ func _add_trail_chunk(ti: int, t, n: int, rng: RandomNumberGenerator) -> void:
 		lo = lo.min(p)
 		hi = hi.max(p)
 	ch.near.resize(t.points.size())
+	# Do ponto da trilha do s dela, a formiga sai no máximo: o passo entre os
+	# pontos, o lado com o balanço, a ponta dentro do arbusto e uma sobra.
+	var side := 0.0
+	for i in n:
+		side = maxf(side, absf(ch.buf[i * STRIDE + 4]))
+	ch.pad = TrailNetwork.STEP + side + 0.03 + TRAIL_TAIL_HIDE + 0.05
 	_finish_chunk(ch, AABB(lo, hi - lo).grow(0.6))
 
 
@@ -311,6 +323,8 @@ func _add_roam_chunk(code: int, home: Vector2, reach: float, n: int, rng: Random
 func _finish_chunk(ch: Chunk, box: AABB) -> void:
 	ch.center = box.get_center()
 	ch.radius = box.size.length() * 0.5
+	# Espalhadas por igual entre 0,5 e 1 (passos da razão áurea).
+	ch.sort_k = 0.5 + 0.5 * fposmod(chunks.size() * 0.618034, 1.0)
 	for lod in LOD_BANDS.size():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -379,8 +393,9 @@ func _process(delta: float) -> void:
 			ch.mmis[lod].visible = show and band.x < dmax and band.y > dmin
 		var near: bool = show and dmin < float(LOD_BANDS[NEAR_LODS - 1].y) + SORT_MARGIN
 		if near:
-			if changed or not ch.near_on or time - ch.sorted_at > SORT_EVERY \
-					or cam.distance_squared_to(ch.sorted_cam) > SORT_MOVE * SORT_MOVE:
+			var move := SORT_MOVE * ch.sort_k
+			if changed or not ch.near_on or time - ch.sorted_at > SORT_EVERY * ch.sort_k \
+					or cam.distance_squared_to(ch.sorted_cam) > move * move:
 				_sort_near(ch)
 		elif ch.near_on:
 			_clear_near(ch)
@@ -388,25 +403,74 @@ func _process(delta: float) -> void:
 
 ## Separa as formigas do grupo nas camadas de perto: cada camada recebe as
 ## que estão (ou podem chegar até a próxima separação) na faixa dela.
+## A conta inteira (onde a formiga está) só é feita para as que podem estar
+## perto: as das partes da trilha longe da câmera, e as que passeiam longe
+## (com o meio da câmara longe também), ficam de fora sem ela. Dá as mesmas
+## camadas, na mesma ordem.
 func _sort_near(ch: Chunk) -> void:
 	ch.near_on = true
 	ch.sorted_at = time
 	ch.sorted_cam = cam
 	var c2 := Vector2(cam.x, cam.z)
 	var lists: Array[PackedInt32Array] = []
+	var hi2 := 0.0
 	for lod in NEAR_LODS:
 		lists.append(PackedInt32Array())
-
+		hi2 = maxf(hi2, _sort_hi2[lod])
+	# Mais longe que `far` (no chão), a formiga não entra em camada nenhuma.
+	var far := sqrt(hi2)
 	var b := ch.buf
+	var t := time
+	var trail := ch.kind == TRAIL
+	var tr = ch.trail
+	var last := 0
+	var mouth_h2 := 0.0
+	if trail:
+		# Os pontos da trilha de onde uma formiga pode estar a menos de `far`.
+		var pts: PackedVector2Array = tr.points
+		var reach2 := (far + ch.pad) * (far + ch.pad)
+		for k in pts.size():
+			ch.near[k] = 1 if pts[k].distance_squared_to(c2) < reach2 else 0
+		last = pts.size() - 1
+		# Dentro do buraco: vale a boca dele (pode sair a qualquer hora).
+		mouth_h2 = tr.point_at(0.0).distance_squared_to(c2)
+	# Passeio: fora do buraco e sem subir em nada, ela fica a menos de
+	# ROAM_WARP_MAX de onde estaria sem contornar nada (_roam_raw); sumida
+	# (no buraco ou numa árvore), vale o meio da câmara.
+	var home_h2 := ch.home.distance_squared_to(c2)
+	var home_far := home_h2 >= hi2
+	var far_w := far + ROAM_WARP_MAX
 	for i in ch.count:
 		var o := i * STRIDE
 		if b[o + 8] < 0.5:
 			continue
-		var p := ant_xz(ch, i)
-		if p == Vector2.INF:
-			# Dentro do buraco: vale a boca dele (pode sair a qualquer hora).
-			p = ch.trail.point_at(0.0) if ch.kind == TRAIL else ch.home
-		var h2 := p.distance_squared_to(c2)
+		var h2: float
+		if trail:
+			var q := fposmod(b[o + 2] + t * b[o + 3], 1.0)
+			var s := (2.0 * q if q < 0.5 else 2.0 - 2.0 * q) * b[o + 1]
+			if _trail_hidden(b, o, s):
+				h2 = mouth_h2
+			elif ch.near[mini(int(s / TrailNetwork.STEP), last)] == 0:
+				continue
+			else:
+				var lat := b[o + 4] + 0.03 * sin(t * 1.3 + b[o + 6] * 0.039)
+				h2 = _trail_xz(tr, b, o, s, lat).distance_squared_to(c2)
+		else:
+			if home_far:
+				# A volta toda dela (até b[o + 2] do meio) passa longe?
+				var dx := b[o] - c2.x
+				var dz := b[o + 1] - c2.y
+				var loop := b[o + 2] + far_w
+				if dx * dx + dz * dz >= loop * loop:
+					continue
+			var raw := _roam_raw(b, o)
+			if raw == Vector2.INF:
+				h2 = home_h2
+			elif home_far and raw.distance_squared_to(c2) >= far_w * far_w:
+				continue
+			else:
+				var p := _roam_xz(raw)
+				h2 = home_h2 if p == Vector2.INF else p.distance_squared_to(c2)
 		for lod in NEAR_LODS:
 			if h2 < _sort_hi2[lod] and h2 >= _sort_lo2[lod]:
 				lists[lod].append(i)
@@ -569,6 +633,13 @@ func ant_xz(ch: Chunk, i: int) -> Vector2:
 	var raw := _roam_raw(b, o)
 	if raw == Vector2.INF:
 		return Vector2.INF
+	return _roam_xz(raw)
+
+
+## Passeio: de onde a formiga estaria sem contornar nem subir em nada (raw)
+## para onde ela está (subindo num tronco ou contornando um arbusto), ou
+## Vector2.INF se ela some (dentro do tronco ou do arbusto).
+func _roam_xz(raw: Vector2) -> Vector2:
 	var cl := ground.climb(raw)
 	if cl.w > 1.5:
 		return Vector2.INF

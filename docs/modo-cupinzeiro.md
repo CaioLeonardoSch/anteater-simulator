@@ -574,6 +574,10 @@ a uma conferem todos os obstáculos do mapa, e as 1 000 árvores são
 obstáculos. Abrir leva 48 s. A recomendação (seção 15.5) é ficar em 300 mil,
 na proporção 10/20/70, e fazer quatro consertos antes da B1.
 
+**Depois dos quatro consertos (05/12/2026, seção 15.7):** de 47 a 69 quadros
+por segundo no Média, sem câmera lenta, e o mapa abre em uns 15 s. O meio e
+a câmara ainda ficam abaixo de 60, então não medi os 500 mil.
+
 ### 15.1 Como foi medido
 
 - **A área de teste** (`--peso=N`, só para medir; não grava nada):
@@ -670,7 +674,7 @@ na proporção 10/20/70, e fazer quatro consertos antes da B1.
   formigueiros, trilhas e câmaras, 1,7 s; o capim, 0,6 s; o resto, uns 3 s
   (quase o mesmo que na clareira).
 - **Passa dos 15 s da seção 8.3**, então vale o que ela já previa: guardar
-  partes prontas, a começar pelos montes.
+  partes prontas, a começar pelos montes. (Feito: seção 15.7.)
 - **No dia a dia** (2560×1440), a memória é uns 50 MB maior e a de vídeo, uns
   80 MB. **Na proporção 10/20/70**, a memória cai para 550 MB.
 - A clareira desta tabela é a do passo 1, sem câmaras abertas. Com as câmaras
@@ -739,7 +743,8 @@ nem 1 milhão: o plano só os testava se os 300 mil passassem.
   clareira, e sem cavar ainda há o dobro do que a árvore de habilidades pede
   (uns 40 mil).
 - **Os quatro consertos.** Nenhum deve mudar o jogo de hoje; cada um passa
-  pelo bot e pelas capturas da clareira, antes e depois.
+  pelo bot e pelas capturas da clareira, antes e depois. **Feitos** (seção
+  15.7).
   1. **Obstáculos por vizinhança**: cada formiga só confere os obstáculos
      perto dela, não os 1 100 do mapa. Pela linha "sem árvores", deve levar o
      meio de 4 para uns 50 e a caverna para uns 90 (estimativa).
@@ -774,6 +779,108 @@ Para a B1 ainda ficam presos à área 1:
 - até onde as formigas são desenhadas (80 e 95 m; as das câmaras, 48 m);
 - a fileira de losangos dos formigueiros no canto da tela: com 132
   formigueiros ela passa da tela.
+
+### 15.7 Depois dos quatro consertos (05/12/2026)
+
+Os quatro consertos da seção 15.5 estão na branch `consertos-de-desempenho`.
+**Sem as opções de teste, o jogo não mudou:** o bot da clareira terminou do
+mesmo jeito (fim aos 6 738 s de jogo, contra 6 741 s antes, com os mesmos 8
+formigueiros, 50 habilidades e 47 compras; `bot-consertos-clareira.csv`), e
+as capturas do menu, do mapa, da árvore e do jogo ficaram dentro da variação
+natural. Cada conserto também foi conferido por dentro: os obstáculos, as
+camadas, as normais, as alturas, os montes e as câmaras saem iguais aos de
+antes.
+
+- **O que cada um fez:**
+  1. **Obstáculos por vizinhança**: uma grade de 4 m; cada formiga solta só
+     confere os obstáculos da sua célula.
+  2. **Ordenar menos**: a conta inteira só para as formigas de campo que
+     podem estar perto, e cada grupo com a sua folga.
+  3. **Tanajuras de longe**: a mais de 85 m do tamanduá e da câmera, andam
+     1 vez a cada 8 passos (na clareira nenhuma fica tão longe).
+  4. **Abrir mais rápido**: as normais só do pedaço novo, as alturas do
+     terreno por vizinhança, o buraco de cada câmara montado só quando ela
+     abre, 20 modelos de árvore (agora o padrão do `--peso`; `--modelos=0`
+     volta a uma por árvore) e, só no teste de peso, os montes guardados
+     prontos num arquivo.
+
+**Os números** (300 mil, 10/20/70, a mesma volta; `peso-300mil-consertos.csv`):
+
+| Lugar | Preset | Quadros por segundo | Pior (1%) | Física (ms) |
+|---|---|---:|---:|---:|
+| caverna | Média | 38,1 → **60,3** | 4,5 → 42,5 | 10,4 → 3,9 |
+| meio | Média | 4,5 → **46,5** | 4,1 → 33,0 | 27,8 → 7,0 |
+| beira | Média | 40,1 → **69,0** | 26,8 → 45,7 | 10,8 → 4,5 |
+| câmara | Média | 4,4 → **54,1** | 4,2 → 40,1 | 27,8 → 6,4 |
+| caverna | dia a dia | 37,6 → **69,4** | 4,2 → 46,6 | 10,3 → 3,5 |
+| meio | dia a dia | 4,5 → **56,4** | 4,2 → 39,3 | 27,5 → 6,0 |
+| beira | dia a dia | 40,5 → **76,5** | 26,5 → 56,5 | 10,4 → 4,2 |
+| câmara | dia a dia | 4,5 → **55,1** | 4,2 → 38,2 | 27,6 → 6,3 |
+
+- **Sem câmera lenta**: o relógio do jogo anda a 100% do de verdade nos
+  quatro lugares (antes, de 58 a 94%), e nenhum quadro travou.
+- **Memória, jogando (Média)**: 511 MB (antes 549) e 1 145 MB de vídeo
+  (antes 1 375).
+- Cada linha é de uma volta só. No meio, o dia a dia (2560×1440) saiu mais
+  rápido que o Média (3440×1440), 56 contra 47; não sei se é a resolução
+  menor ou variação.
+
+**Abrir o jogo** (300 mil, 10/20/70):
+
+| | Antes | Depois |
+|---|---:|---:|
+| Para abrir (até o mundo pronto) | 47,6 s | 14,5 s |
+| De Jogar até andar | 0,81 s | 0,69 s |
+| Pior quadro nos 3 s depois de Jogar | 306 ms | 70 ms |
+
+- **Onde vão os 14,5 s**: as formigas, 3,9 s; arbustos, árvores e pedras,
+  3,2 s; a planta, 1,9 s; os montes, 1,3 s (eram 25,5 s); o terreno, 0,6 s
+  (eram 4,3 s); o capim, 0,6 s; o resto, uns 3 s.
+- **Os montes guardados prontos** ficam em `.godot/teste_de_peso`, fora do
+  git (uns 160 MB). A primeira abertura de cada mapa faz as contas e grava o
+  arquivo, e leva uns 22 s; as outras só leem. Qualquer mudança nos scripts,
+  no chão ou nos formigueiros pede um arquivo novo, e a pasta pode ser
+  apagada à vontade. O jogo de hoje não usa esse arquivo.
+- **Por que não fazer as contas em vários núcleos ao mesmo tempo**: testei.
+  No Godot desta máquina, o código do jogo ficou de 3 a 10 vezes mais lento
+  em 12 linhas do que em uma, porque cada chamada passa por uma trava única;
+  só as contas puras ficam mais rápidas. Não testei no jogo exportado.
+- **A clareira** abre em uns 4,9 s (antes, 6,2 s, medidos no mesmo dia).
+
+**A clareira, código de antes × depois** (no mesmo dia, alternando, no
+Média; `peso-consertos-clareira.csv`):
+
+| Lugar | Voltas | Antes | Depois | Pior (1%), antes → depois |
+|---|---:|---:|---:|---:|
+| caverna (sozinha) | 4 cada | 146,5 | 146,4 | 94,9 → 106,9 |
+| meio | 2 cada | 104,7 | 105,7 | 51,4 → 65,9 |
+| saída | 2 cada | 129,8 | 124,1 | 73,4 → 76,4 |
+| câmara | 2 cada | 118,8 | 114,0 | 62,0 → 69,8 |
+
+- Fica tudo dentro da variação de uma volta para outra (até 17 quadros por
+  segundo com o mesmo código). Na volta inteira, a caverna deu 123 depois e
+  137 antes; repetida sozinha 4 vezes, deu igual.
+- Os dois códigos dão menos que em 28/11 (seção 15.2): a máquina mudou
+  nesse meio-tempo (atualização do Windows ou do driver da placa).
+
+**500 mil: não medi.** A regra era medir só se os 300 mil passassem dos 60
+nos três lugares com folga. O meio (47 no Média e 56 no dia a dia) e a
+câmara (54 e 55) ainda não passam, e a caverna fica no limite (60 e 69).
+
+**O que ainda pesa, no meio e na câmara** (medido parte por parte depois dos
+consertos 1 a 3, com uma medição temporária que já foi desfeita):
+
+- **preparar o desenho das formigas simuladas**: de 4,4 a 5,0 ms por quadro;
+- **as formigas simuladas, por passo de física**: 3,7 ms (eram de 23 a 26);
+  dentro disso, as moradoras das câmaras perto levam uns 2 ms;
+- **ordenar as formigas de campo**: 0,5 ms por quadro (eram de 6 a 9);
+- **a placa de vídeo**: de 6,4 a 7,8 ms por quadro, longe de pesar.
+
+**Proposta (quem decide é o Caio): um conserto 5** antes da B1, no mesmo
+jeito dos outros (sem mudar o jogo de hoje): preparar o desenho das
+simuladas com menos trabalho a cada quadro e aliviar as moradoras das
+câmaras perto. Pela conta, deve levar o meio e a câmara para perto de 60
+(estimativa); depois, medir de novo e, se passar com folga, os 500 mil.
 
 ---
 

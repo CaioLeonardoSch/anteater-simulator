@@ -29,6 +29,32 @@ func vertex_count() -> int:
 	return verts.size()
 
 
+## Tudo o que este construtor guarda, para gravar num arquivo e voltar depois
+## com set_state (teste de peso: veja PesoMounds). Sai a mesma malha.
+func get_state() -> Array:
+	return [verts, normals, colors, uvs, uv2s, custom0, custom1, indices,
+		use_custom0, use_custom1, use_uv2, color, c0, c1, uv2, xform]
+
+
+func set_state(s: Array) -> void:
+	verts = s[0]
+	normals = s[1]
+	colors = s[2]
+	uvs = s[3]
+	uv2s = s[4]
+	custom0 = s[5]
+	custom1 = s[6]
+	indices = s[7]
+	use_custom0 = s[8]
+	use_custom1 = s[9]
+	use_uv2 = s[10]
+	color = s[11]
+	c0 = s[12]
+	c1 = s[13]
+	uv2 = s[14]
+	xform = s[15]
+
+
 func add_vertex(p: Vector3, n: Vector3, uv: Vector2 = Vector2.ZERO) -> int:
 	verts.append(xform * p)
 	normals.append((xform.basis * n).normalized())

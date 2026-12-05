@@ -132,6 +132,11 @@ var ground: Callable
 ## buracos das câmaras são montados, na hora de abrir).
 var start_ground: Callable
 var _pit_building := false
+## O que as contas da montagem deixam pronto para o fim dela (veja prepare_build):
+## as malhas do monte, as das tampas (com a altura de cada uma) e o chão.
+var _prep_mound: Array = []
+var _prep_caps: Array = []
+var _prep_faces := PackedVector3Array()
 var _noise := FastNoiseLite.new()
 var _mats
 var _flowers: MultiMeshInstance3D
@@ -313,35 +318,116 @@ func plan_chambers(rng: RandomNumberGenerator) -> void:
 		c.pos2 = center2 + c.local
 
 
-func build(rng: RandomNumberGenerator, mats) -> void:
+## Começo da montagem: o modelo pronto do monte, se houver. A montagem tem
+## três partes, que o mundo chama separadas (esta, prepare_build e
+## finish_build): no teste de peso, as contas do meio saem prontas de um
+## arquivo depois da primeira vez (veja PesoMounds).
+func start_build(mats) -> void:
 	_mats = mats
-	# O visual usa um gerador só dele; o do mapa gasta os mesmos números de
-	# antes (no fim), para as plantas e o capim não mudarem de lugar.
-	var vr := RandomNumberGenerator.new()
-	vr.seed = 9100 + index * 7
 	var model := ModelLibrary.instantiate("formigueiro", Vector3(radius * 2.1, 0.0, radius * 2.1))
 	if model:
 		used_ai_model = true
 		_mound = model
-	else:
-		_mound = _build_procedural(vr, mats)
-	add_child(_mound)
+
+
+## As contas da montagem: as malhas do monte, das tampas e do chão, sem criar
+## nó nenhum (os nós saem em finish_build).
+func prepare_build() -> void:
+	# O visual usa um gerador só dele; o do mapa gasta os mesmos números de
+	# antes (no fim), para as plantas e o capim não mudarem de lugar.
+	var vr := RandomNumberGenerator.new()
+	vr.seed = 9100 + index * 7
+	if not used_ai_model:
+		_prep_mound = _procedural_parts(vr)
+	_prep_caps.clear()
 	for c in chambers:
 		# O buraco da rainha só é montado quando o monte é desmanchado; o das
 		# outras, quando a câmara abre (montar todos aqui levava segundos com
 		# muitos formigueiros). Aqui ele só gasta os números do gerador, para
 		# as tampas saírem iguais.
+		if not c.royal:
+			c.pit_state = vr.state
+			_build_pit(c, vr, _mats, true)
+		_prep_caps.append(_cap_parts(c, vr))
+	_prep_faces = _collision_faces()
+
+
+## O que prepare_build deixou pronto (as malhas, os olheiros e o que ela marca
+## em cada câmara), para gravar num arquivo: só valores, nenhum objeto.
+func get_prepared() -> Dictionary:
+	var mound: Array = []
+	for b in _prep_mound:
+		mound.append(b.get_state())
+	var caps: Array = []
+	for p in _prep_caps:
+		caps.append([p[0].get_state(), p[1]])
+	var marks: Array = []
+	for c in chambers:
+		marks.append([c.pit_state, c.tunnels, c.cap_r, c.cap_bump, c.cap_hole])
+	return {"monte": mound, "tampas": caps, "chao": _prep_faces, "olheiros": _olheiros,
+		"camaras": marks}
+
+
+## Volta o que get_prepared guardou, no lugar de prepare_build.
+func set_prepared(d: Dictionary) -> void:
+	_prep_mound = []
+	for s in d["monte"]:
+		var b := MeshBuilder.new()
+		b.set_state(s)
+		_prep_mound.append(b)
+	_prep_caps = []
+	for p in d["tampas"]:
+		var b := MeshBuilder.new()
+		b.set_state(p[0])
+		_prep_caps.append([b, p[1]])
+	_prep_faces = d["chao"]
+	_olheiros.assign(d["olheiros"])
+	for i in chambers.size():
+		var c := chambers[i]
+		var m: Array = d["camaras"][i]
+		c.pit_state = m[0]
+		var tunnels: Array[Vector3] = []
+		tunnels.assign(m[1])
+		c.tunnels = tunnels
+		c.cap_r = m[2]
+		c.cap_bump = m[3]
+		c.cap_hole = m[4]
+
+
+## O que entra nas contas de prepare_build e muda de um mapa para outro (o
+## formigueiro, as câmaras e o chão em volta): se mudar, o arquivo pronto não
+## serve mais (veja PesoMounds).
+func prepare_inputs() -> Array:
+	var marks: Array = []
+	for c in chambers:
+		marks.append([c.local, c.pos2, c.radius, c.size_class, c.royal, c.satellite, c.axis,
+			c.half_len, c.opened, c.pit_radius])
+	var floor_h: Array = []
+	for i in 5:
+		for j in 5:
+			floor_h.append(_surf(Vector2(i - 2, j - 2) * radius * 0.5))
+	return [index, center2, radius, height, position, big, medium, used_ai_model, trail_dirs,
+		hole_distance, _lobes, _noise.seed, marks, floor_h]
+
+
+## Fim da montagem: as malhas e os nós, na ordem de sempre.
+func finish_build(rng: RandomNumberGenerator) -> void:
+	if not used_ai_model:
+		_mound = _procedural_node(_prep_mound)
+	add_child(_mound)
+	for i in chambers.size():
+		var c := chambers[i]
 		if c.royal:
 			c.pit = Node3D.new()
 			c.pit.visible = false
 			add_child(c.pit)
-		else:
-			c.pit_state = vr.state
-			_build_pit(c, vr, mats, true)
-		c.cap = _build_cap(c, vr, mats)
+		c.cap = _cap_node(c, _prep_caps[i])
 		add_child(c.cap)
-	_collision = _build_collision()
+	_collision = _collision_body(_prep_faces)
 	add_child(_collision)
+	_prep_mound = []
+	_prep_caps = []
+	_prep_faces = PackedVector3Array()
 	_skip_old_draws(rng)
 
 
@@ -372,6 +458,11 @@ func _skip_old_draws(rng: RandomNumberGenerator) -> void:
 
 ## Chão do monte: uma malha que segue a forma do domo, para dar para subir nele.
 func _build_collision() -> StaticBody3D:
+	return _collision_body(_collision_faces())
+
+
+## Os triângulos do chão do monte (as contas: veja _collision_body).
+func _collision_faces() -> PackedVector3Array:
 	var rings := 20
 	var segs := 48
 	var outer := radius * 1.04
@@ -399,6 +490,10 @@ func _build_collision() -> StaticBody3D:
 				faces.append(ring[j1])
 				faces.append(ring[j])
 		prev = ring
+	return faces
+
+
+func _collision_body(faces: PackedVector3Array) -> StaticBody3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
@@ -803,13 +898,12 @@ func _add_fungus(fb: MeshBuilder, rng: RandomNumberGenerator, fn: FastNoiseLite,
 		fb.add_quad(i0, i3, i2, i1)
 
 
-func _build_cap(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
+## As contas da tampa da câmara: a malha e a altura da base dela (os nós saem
+## em _cap_node).
+func _cap_parts(c: Chamber, rng: RandomNumberGenerator) -> Array:
 	# Tampa de terra fofa que acompanha a inclinação do monte (nada flutuando).
 	# Quanto mais funda a câmara, mais alto o morrinho de terra por cima.
-	var pivot := Node3D.new()
-	pivot.name = "Cap"
 	var base_y := _surf(c.local)
-	pivot.position = Vector3(c.local.x, base_y, c.local.y)
 	var b := MeshBuilder.new()
 	var n := FastNoiseLite.new()
 	n.seed = rng.randi()
@@ -864,8 +958,16 @@ func _build_cap(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 			+ n.get_noise_2d(off.x * 9.0, off.y * 9.0) * 0.02 * (1.0 - t)
 	_add_olheiro(b, hr, n, Vector3(0.0, 0.0, c.cap_hole), cap_y, CAP_HOLE_RIM, CAP_HOLE_SPREAD,
 		tint)
+	return [b, base_y]
+
+
+func _cap_node(c: Chamber, parts: Array) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "Cap"
+	pivot.position = Vector3(c.local.x, parts[1], c.local.y)
+	var b: MeshBuilder = parts[0]
 	var mi := MeshInstance3D.new()
-	mi.mesh = b.commit(null, mats.nest_cap)
+	mi.mesh = b.commit(null, _mats.nest_cap)
 	# A tampa fica rente ao monte: a sombra dela quase não aparece.
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pivot.add_child(mi)
@@ -1079,6 +1181,11 @@ func _plan_olheiros(rng: RandomNumberGenerator) -> void:
 
 ## Malha do chão do monte (com o buraco das câmaras abertas por baixo das panelas).
 func _mound_surface() -> ArrayMesh:
+	return _mound_builder().commit(null, _mats.nest_soil)
+
+
+## As contas da malha do chão do monte (veja _mound_surface).
+func _mound_builder() -> MeshBuilder:
 	var b := MeshBuilder.new()
 	var rings := 34
 	var segs := 80
@@ -1102,14 +1209,14 @@ func _mound_surface() -> ArrayMesh:
 			var j1 := (j + 1) % segs
 			b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
 	b.recompute_normals()
-	return b.commit(null, _mats.nest_soil)
+	return b
 
 
-func _build_procedural(rng: RandomNumberGenerator, mats) -> MeshInstance3D:
+## As contas do monte feito aqui (sem modelo pronto): as malhas do chão do
+## monte, dos olheiros e dos torrões (os nós saem em _procedural_node).
+func _procedural_parts(rng: RandomNumberGenerator) -> Array:
 	_plan_olheiros(rng)
-	var mi := MeshInstance3D.new()
-	mi.name = "MonteProcedural"
-	mi.mesh = MeshBuilder.with_lods(_mound_surface())
+	var surface := _mound_builder()
 	# Olheiros: vulcõezinhos de terra fofa com o buraco escuro no meio.
 	var ob := MeshBuilder.new()
 	var on := FastNoiseLite.new()
@@ -1117,14 +1224,7 @@ func _build_procedural(rng: RandomNumberGenerator, mats) -> MeshInstance3D:
 	on.frequency = 2.0
 	for o in _olheiros:
 		_add_olheiro(ob, rng, on, o)
-	var holes_mi := MeshInstance3D.new()
-	holes_mi.name = "Olheiros"
-	holes_mi.mesh = ob.commit(null, mats.nest_soil)
-	holes_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holes_mi.visibility_range_end = 60.0
-	mi.add_child(holes_mi)
-	# Torrões e folhinhas numa malha à parte: sem sombra (são de 1 a 4 cm) e
-	# somem de longe (a 35 m um torrão tem menos de 2 pixels).
+	# Torrões e folhinhas numa malha à parte (veja _procedural_node).
 	var b := MeshBuilder.new()
 	var crumb_noise := FastNoiseLite.new()
 	crumb_noise.frequency = 2.0
@@ -1153,9 +1253,27 @@ func _build_procedural(rng: RandomNumberGenerator, mats) -> MeshInstance3D:
 			var i2 := b.add_vertex(c + dx + dz, Vector3.UP)
 			var i3 := b.add_vertex(c - dx + dz, Vector3.UP)
 			b.add_quad(i0, i3, i2, i1)
+	return [surface, ob, b]
+
+
+func _procedural_node(parts: Array) -> MeshInstance3D:
+	var surface: MeshBuilder = parts[0]
+	var ob: MeshBuilder = parts[1]
+	var b: MeshBuilder = parts[2]
+	var mi := MeshInstance3D.new()
+	mi.name = "MonteProcedural"
+	mi.mesh = MeshBuilder.with_lods(surface.commit(null, _mats.nest_soil))
+	var holes_mi := MeshInstance3D.new()
+	holes_mi.name = "Olheiros"
+	holes_mi.mesh = ob.commit(null, _mats.nest_soil)
+	holes_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holes_mi.visibility_range_end = 60.0
+	mi.add_child(holes_mi)
+	# Torrões e folhinhas numa malha à parte: sem sombra (são de 1 a 4 cm) e
+	# somem de longe (a 35 m um torrão tem menos de 2 pixels).
 	var crumbs := MeshInstance3D.new()
 	crumbs.name = "Torroes"
-	crumbs.mesh = b.commit(null, mats.nest_soil)
+	crumbs.mesh = b.commit(null, _mats.nest_soil)
 	crumbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crumbs.visibility_range_end = 35.0
 	mi.add_child(crumbs)

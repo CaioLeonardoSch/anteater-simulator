@@ -10,6 +10,7 @@ const TrailNetwork := preload("res://scripts/world/trail_network.gd")
 const Vegetation := preload("res://scripts/world/vegetation.gd")
 const Grass := preload("res://scripts/world/grass.gd")
 const Nest := preload("res://scripts/world/nest.gd")
+const PesoMounds := preload("res://scripts/world/peso_mounds.gd")
 const Props := preload("res://scripts/world/props.gd")
 const DirtFx := preload("res://scripts/world/dirt_fx.gd")
 const Mushrooms := preload("res://scripts/world/mushrooms.gd")
@@ -165,7 +166,16 @@ func build() -> void:
 		nest.ground = ground_height
 		nest.start_ground = start_ground_height
 		add_child(nest)
-		nest.build(_rng, mats)
+		nest.start_build(mats)
+	# As contas dos montes (as malhas e o chão de cada um). No teste de peso,
+	# saem prontas de um arquivo depois da primeira vez (veja PesoMounds).
+	if DevTools.peso > 0:
+		PesoMounds.prepare(nests)
+	else:
+		for nest in nests:
+			nest.prepare_build()
+	for nest in nests:
+		nest.finish_build(_rng)
 	DevTools.mark("montes dos formigueiros")
 	_build_pond_log()
 	# Arbustos onde as saúvas cortam folhas.

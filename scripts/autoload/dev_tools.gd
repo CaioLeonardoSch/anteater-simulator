@@ -59,7 +59,10 @@ extends Node
 ##   --tempos                     imprime quanto demora cada parte da montagem do mundo e
 ##                                como os insetos ficaram repartidos
 ##   --peso=N                     a área de teste grande (scripts/world/peso_area.gd), com N
-##                                insetos; não salva nada. Com ela:
+##                                insetos; não salva jogo nem conquista. As contas dos montes
+##                                ficam guardadas em .godot/teste_de_peso (uns 160 MB; veja
+##                                scripts/world/peso_mounds.gd): a 1ª abertura de cada mapa
+##                                leva uns 8 s a mais. Com ela:
 ##     --partes=20,35             % de cada formigueiro nas trilhas e passeando (o resto mora
 ##                                nas câmaras; padrão: a proporção de hoje)
 ##     --arvores=N                árvores de enfeite (padrão 1000)

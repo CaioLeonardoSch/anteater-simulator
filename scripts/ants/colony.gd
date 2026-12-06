@@ -382,6 +382,7 @@ func open_chamber(nest, ci: int, instant: bool = false, stun: float = 0.0) -> in
 	if c.opened and not instant:
 		return 0
 	nest.open_chamber(ci, instant)
+	swarm.ground_changed()
 	var code: int = nest.index * 16 + ci
 	# O monte (ou a tampa do campo) mudou de forma: as formigas passam a
 	# subir no formato novo.
@@ -438,6 +439,7 @@ func refresh_ground() -> void:
 	for t in world.trails.trails:
 		t.bake_heights(world)
 	swarm.field.refresh_ground()
+	swarm.ground_changed()
 
 
 ## Põe moradoras à vista até CHAMBER_VISIBLE (as novas saem do túnel, no centro).

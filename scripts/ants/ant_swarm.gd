@@ -35,6 +35,12 @@ const SHADOW_LAYERS := [0, 1, LAYER_QUEEN, LAYER_TANAJURA]
 const TANAJURA_NEAR := 9.5
 ## Formigas a menos disto acompanham a inclinação do chão.
 const TILT_DIST := 30.0
+## A inclinação de cada formiga fica guardada e só é medida de novo quando ela
+## anda mais que isto (m), troca de câmara ou o chão muda (uma câmara abriu).
+## Em 2 cm a inclinação quase não muda (a conta já mede o chão a 25 cm para
+## cada lado), e medir a cada quadro custava uns 4 ms com centenas de
+## moradoras à vista.
+const TILT_MOVE := 0.02
 ## Moradoras de câmaras longe do tamanduá: simuladas 1 vez a cada 4 passos
 ## e não desenhadas muito longe (estão dentro do buraco, nem dá para ver).
 const CHAMBER_SIM_LOD_DIST := 20.0
@@ -139,6 +145,13 @@ var anchor := PackedVector3Array()
 ## (rad, > 0 = cabeça para cima).
 var hole_at := PackedVector4Array()
 var pitch := PackedFloat32Array()
+## A inclinação guardada (veja TILT_MOVE): onde foi medida (x, câmara, z), o
+## "para cima" do chão ali e a versão do chão (-1 = ainda não medida).
+var _tilt_at := PackedVector3Array()
+var _tilt_up := PackedVector3Array()
+var _tilt_ver := PackedInt32Array()
+## Muda a cada vez que o chão muda (veja ground_changed).
+var _ground_ver := 0
 var _free := PackedInt32Array()
 var alive_count := 0
 ## Uma depois da última vaga ocupada: as voltas pelo enxame param aqui (as
@@ -227,6 +240,10 @@ func setup(w, col) -> void:
 	vel.resize(CAPACITY)
 	anchor.resize(CAPACITY)
 	hole_at.resize(CAPACITY)
+	_tilt_at.resize(CAPACITY)
+	_tilt_up.resize(CAPACITY)
+	_tilt_ver.resize(CAPACITY)
+	_tilt_ver.fill(-1)
 	_free.resize(CAPACITY)
 	for i in CAPACITY:
 		_free[i] = CAPACITY - 1 - i
@@ -292,6 +309,7 @@ func _take_slot() -> int:
 	highlight[i] = 0.0
 	shrink[i] = 1.0
 	pitch[i] = 0.0
+	_tilt_ver[i] = -1
 	carry[i] = 2 if randf() < AntField.hat_chance() else 0
 	vel[i] = Vector2.ZERO
 	home[i] = -1
@@ -1316,12 +1334,34 @@ func densest_point(around: Vector3, max_dist: float) -> Vector3:
 
 
 ## Chão inclinado embaixo da formiga: o "para cima" segue a normal do chão.
-## Com `i`, conta também a tampa fechada da câmara da formiga.
+## Com `i`, conta também a tampa fechada da câmara da formiga, e a inclinação
+## fica guardada (veja TILT_MOVE).
 func _ground_basis(p: Vector3, a: float, i: int = -1) -> Basis:
+	var up: Vector3
+	if i < 0:
+		up = _ground_up(p, -1)
+	else:
+		var code := _chamber_of(i)
+		var at := _tilt_at[i]
+		var dx := p.x - at.x
+		var dz := p.z - at.z
+		if _tilt_ver[i] == _ground_ver and at.y == code and dx * dx + dz * dz < TILT_MOVE * TILT_MOVE:
+			up = _tilt_up[i]
+		else:
+			up = _ground_up(p, code)
+			_tilt_at[i] = Vector3(p.x, code, p.z)
+			_tilt_up[i] = up
+			_tilt_ver[i] = _ground_ver
+	var fwd := Vector3(-sin(a), 0.0, -cos(a))
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	return Basis(fwd.cross(up), up, -fwd)
+
+
+## O "para cima" do chão em `p`, com a tampa fechada da câmara `code` (-1 = nenhuma).
+func _ground_up(p: Vector3, code: int) -> Vector3:
 	var e := 0.25
 	var hx: float = (_surface(p.x + e, p.z) - _surface(p.x - e, p.z)) / (2.0 * e)
 	var hz: float = (_surface(p.x, p.z + e) - _surface(p.x, p.z - e)) / (2.0 * e)
-	var code := _chamber_of(i) if i >= 0 else -1
 	if code >= 0:
 		var n = world.nests[code / 16]
 		var ci := code % 16
@@ -1329,10 +1369,13 @@ func _ground_basis(p: Vector3, a: float, i: int = -1) -> Basis:
 		var ec := 0.04
 		hx += (n.cap_lift(ci, c2 + Vector2(ec, 0.0)) - n.cap_lift(ci, c2 - Vector2(ec, 0.0))) / (2.0 * ec)
 		hz += (n.cap_lift(ci, c2 + Vector2(0.0, ec)) - n.cap_lift(ci, c2 - Vector2(0.0, ec))) / (2.0 * ec)
-	var up := Vector3(-hx, 1.0, -hz).normalized()
-	var fwd := Vector3(-sin(a), 0.0, -cos(a))
-	fwd = (fwd - up * fwd.dot(up)).normalized()
-	return Basis(fwd.cross(up), up, -fwd)
+	return Vector3(-hx, 1.0, -hz).normalized()
+
+
+## O chão mudou (uma câmara abriu, um monte foi desmanchado): as inclinações
+## guardadas são medidas de novo.
+func ground_changed() -> void:
+	_ground_ver += 1
 
 
 ## Bater de asas da tanajura mais perto (até BUZZ_DIST metros), de vez em

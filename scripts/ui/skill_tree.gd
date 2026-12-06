@@ -105,6 +105,9 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	# Com o menu fechado, não há o que redesenhar (ao abrir, tudo é redesenhado).
+	if not is_visible_in_tree():
+		return
 	# As habilidades que já dá para aprender pulsam.
 	for id in _nodes:
 		if GameState.upgrade_state(id) == 1:

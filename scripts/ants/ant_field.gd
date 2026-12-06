@@ -108,6 +108,8 @@ class Chunk extends RefCounted:
 	## (a sombra é pequena; a malha detalhada só aparece na imagem).
 	var shadow_mms: Array[MultiMesh] = []
 	var shadow_mmis: Array[MultiMeshInstance3D] = []
+	## Longe demais para desenhar, com as camadas de longe já escondidas.
+	var far_off := false
 
 
 var world
@@ -388,9 +390,13 @@ func _process(delta: float) -> void:
 		var dmin := maxf(d - ch.radius, 0.0)
 		var dmax := d + ch.radius
 		var show := ch.alive > 0 and dmin < DRAW_DIST
-		for lod in range(NEAR_LODS, LOD_BANDS.size()):
-			var band: Vector2 = LOD_BANDS[lod]
-			ch.mmis[lod].visible = show and band.x < dmax and band.y > dmin
+		# Longe e já escondido: as camadas de longe continuam escondidas (no mapa
+		# grande, a maior parte dos grupos fica assim).
+		if show or not ch.far_off:
+			for lod in range(NEAR_LODS, LOD_BANDS.size()):
+				var band: Vector2 = LOD_BANDS[lod]
+				ch.mmis[lod].visible = show and band.x < dmax and band.y > dmin
+			ch.far_off = not show
 		var near: bool = show and dmin < float(LOD_BANDS[NEAR_LODS - 1].y) + SORT_MARGIN
 		if near:
 			var move := SORT_MOVE * ch.sort_k

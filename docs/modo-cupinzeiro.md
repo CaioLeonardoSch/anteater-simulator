@@ -578,6 +578,10 @@ na proporção 10/20/70, e fazer quatro consertos antes da B1.
 por segundo no Média, sem câmera lenta, e o mapa abre em uns 15 s. O meio e
 a câmara ainda ficam abaixo de 60, então não medi os 500 mil.
 
+**Conserto 5 (06/12/2026, seção 15.8):** uns 4 ms a menos de processador
+por quadro no meio e na câmara, conferido sem abrir o jogo. Pela conta, o
+meio deve ficar perto de 57; sem a volta com janela, não está medido.
+
 ### 15.1 Como foi medido
 
 - **A área de teste** (`--peso=N`, só para medir; não grava nada):
@@ -763,7 +767,7 @@ nem 1 milhão: o plano só os testava se os 300 mil passassem.
 - **No jogo de hoje, sem pressa**: preparar o desenho das formigas simuladas
   custa uns 3 ms por quadro, e a árvore de habilidades gasta 0,4 ms por
   quadro mesmo fechada. Dá para ganhar ali, mas a clareira já roda acima de
-  110 quadros por segundo.
+  110 quadros por segundo. (Feito: seção 15.8.)
 
 ### 15.6 O que ainda supõe a área 1
 
@@ -881,6 +885,69 @@ jeito dos outros (sem mudar o jogo de hoje): preparar o desenho das
 simuladas com menos trabalho a cada quadro e aliviar as moradoras das
 câmaras perto. Pela conta, deve levar o meio e a câmara para perto de 60
 (estimativa); depois, medir de novo e, se passar com folga, os 500 mil.
+(Feito em parte: seção 15.8.)
+
+### 15.8 Conserto 5 (06/12/2026)
+
+Está na mesma branch. A pedido do Caio, foi conferido quase todo sem abrir
+o jogo: o bot e a medição parte por parte rodaram sem janela, e só as
+capturas abriram o jogo. A volta com janela (quadros por segundo de verdade)
+foi parada antes de medir, então **não há números novos de quadros por
+segundo com o jogo desenhando**.
+
+- **O que fez:**
+  1. **A inclinação de cada formiga fica guardada.** As formigas simuladas
+     perto do tamanduá acompanham a inclinação do chão, e ela era medida de
+     novo a cada quadro (4 pontos do chão por formiga). Agora só é medida de
+     novo quando a formiga anda mais de 2 cm, troca de câmara ou o chão muda
+     (uma câmara abre).
+  2. **O buraco das câmaras só entra na conta perto delas.** A altura do
+     monte somava o buraco de toda câmara aberta, mesmo longe, onde ele
+     sempre dá 0.
+  3. **A árvore de habilidades fechada não se redesenha** (os 0,4 ms por
+     quadro da seção 15.5).
+  4. **Os grupos de formigas de campo longe e já escondidos** não são
+     mexidos de novo a cada quadro.
+- **O que não fez: aliviar as moradoras das câmaras perto, na física** (1,5
+  ms por passo no meio). Não achei um jeito que não mude como elas andam:
+  simulá-las menos vezes, como as de longe, mudaria o jogo de hoje. Fica
+  para decidir na B1.
+- **Igual ao jogo de hoje?**
+  - Itens 2, 3 e 4: sim. No 2, conferi 699 600 pontos dos montes com todas
+    as câmaras abertas, e as alturas saem idênticas.
+  - Item 1: **quase**. A inclinação desenhada difere em média 0,2° da de
+    antes. Nas beiradas bem marcadas, onde a inclinação já pula de uma vez,
+    o pulo acontece até 2 cm depois. Só muda o desenho, não o jogo, e não
+    dá para ver.
+  - **O bot da clareira** terminou como sempre: 8 formigueiros, 50
+    habilidades, 47 compras e 8 marcos, aos 7 181 s de jogo
+    (`bot-conserto5-clareira.csv`; com os consertos 1 a 4, 6 738 s). Na
+    primeira tentativa, o tamanduá ficou preso num canto por 4 100 s de jogo
+    e o bot não terminou (`bot-conserto5-travou.csv`). Isso já aconteceu com
+    o código de antes (`bot-base-clareira-2.csv`), e o conserto 5 não mexe
+    em como o tamanduá anda.
+  - **As capturas** do menu, do mapa, da árvore e do jogo ficaram dentro da
+    variação de sempre (a da árvore, idêntica).
+
+**Os números, sem janela** (300 mil, 10/20/70, a mesma volta; sem desenhar,
+então só o processador conta, e o teto é 145 quadros por segundo):
+
+| Lugar | Quadros por segundo | Preparar o desenho das simuladas (ms por quadro) |
+|---|---:|---:|
+| caverna | 144,9 → 144,9 | 0,2 → 0,2 |
+| meio | 99,2 → **144,9** | 4,7 → 1,1 |
+| beira | 143,0 → 144,9 | 0,3 → 0,2 |
+| câmara | 94,0 → **144,9** | 4,4 → 1,1 |
+
+- Somando a árvore de habilidades (0,5 ms) e os grupos de campo (0,2 ms),
+  cada quadro do meio e da câmara gasta uns 4 ms a menos de processador.
+- **Pela conta** (estimativa, não medida), com o jogo desenhando o meio iria
+  de 47 para uns 57 no Média, e a câmara de 54 para uns 65. Só a volta com
+  janela confirma. **O meio deve continuar abaixo de 60**, então os 500 mil
+  continuam sem medir.
+- O que sobra no meio e na câmara: a física das formigas simuladas, 3,3 ms
+  por passo (as moradoras das câmaras perto, 1,5 ms), e a placa de vídeo, de
+  6,4 a 7,8 ms por quadro.
 
 ---
 

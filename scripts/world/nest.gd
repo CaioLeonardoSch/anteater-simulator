@@ -186,7 +186,11 @@ func dome_height(x: float, z: float) -> float:
 	var h := _mound_shape(lp)
 	if not used_ai_model:
 		for c in chambers:
-			if c.opened and not c.satellite and not c.royal:
+			# A mais de 2 raios da câmara, _pit_offset sempre dá 0 (a beirada
+			# torta muda o raio em no máximo 8%, e ele só conta até 1,6 raio):
+			# nem faz a conta.
+			if c.opened and not c.satellite and not c.royal \
+					and (lp - c.local).length_squared() < c.radius * c.radius * 4.0:
 				h += _pit_offset(c, lp)
 	return h
 

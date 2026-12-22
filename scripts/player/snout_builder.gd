@@ -157,31 +157,52 @@ static func build_arm(side: float, shells: int = 10) -> ArrayMesh:
 		Vector3(0, 0, 0), Vector3(side * -0.02, 0.06, -0.16), Vector3(side * -0.04, 0.1, -0.32),
 		Vector3(side * -0.05, 0.11, -0.42)]
 	var path := _catmull(ctrl, 5)
+	var last := path.size() - 1
+	var paw := path[last]
+	var ahead := (path[last] - path[last - 1]).normalized()
+	# Antebraço que afina até o pulso; a pata engrossa e termina redonda.
 	var radii := PackedFloat32Array()
 	for i in path.size():
-		var t := float(i) / (path.size() - 1)
-		radii.append(lerpf(0.075, 0.05, t))
+		var t := float(i) / last
+		radii.append(lerpf(0.06, 0.036, smoothstep(0.0, 0.75, t)) + 0.008 * smoothstep(0.75, 1.0, t))
+	var round_from := path.size()
+	var paw_r := radii[last]
+	for k in range(1, 7):
+		var a := k / 6.0 * PI * 0.5
+		path.append(paw + ahead * paw_r * 0.8 * sin(a))
+		radii.append(paw_r * maxf(cos(a), 0.02))
 	var b := MeshBuilder.new()
-	b.add_tube(path, radii, 18, true, true, 2.0)
+	var sides := 20
+	b.add_tube(path, radii, sides, true, false, 2.0)
+	# Pelo claro com a faixa preta no pulso, como no tamanduá-bandeira. (Cores
+	# como a gente vê; o shader trabalha em linear.)
 	for i in b.verts.size():
-		var v := b.verts[i]
-		var t := clampf(-v.z / 0.42, 0.0, 1.0)
-		var band := smoothstep(0.55, 0.62, t) * (1.0 - smoothstep(0.78, 0.85, t))
-		var c := Color(0.86, 0.82, 0.74).lerp(Color(0.08, 0.07, 0.07), band)
-		b.colors[i] = c
-	var mesh := _shells(b, shells).commit(null, fur_material(0.014, 30.0, 0.7))
+		var t := clampf(-b.verts[i].z / 0.42, 0.0, 1.0)
+		var band := smoothstep(0.52, 0.6, t) * (1.0 - smoothstep(0.8, 0.88, t))
+		var c := Color(0.66, 0.59, 0.49).lerp(Color(0.5, 0.44, 0.36), smoothstep(0.85, 1.0, t))
+		c = c.lerp(Color(0.1, 0.085, 0.08), band)
+		c = c.lerp(c.darkened(0.45), smoothstep(0.6, 0.0, b.normals[i].y * 0.5 + 0.5))
+		b.colors[i] = c.srgb_to_linear()
+		var ring := i / (sides + 1) - round_from + 1
+		if ring > 0 and ring <= 6:
+			var a := ring / 6.0 * PI * 0.5
+			b.normals[i] = (b.normals[i] * cos(a) + ahead * sin(a)).normalized()
+	var fur := fur_material(0.013, 30.0, 0.62)
+	fur.set_shader_parameter("stretch", 5.0)
+	fur.set_shader_parameter("comb", Vector3(0.0, 0.0, -1.2))
+	fur.set_shader_parameter("grizzle", 0.6)
+	var mesh := _shells(b, shells).commit(null, fur)
 	# Garras: três curvas grandes, a do meio enorme.
 	var claws := MeshBuilder.new()
 	claws.color = Color(0.12, 0.1, 0.09)
-	var paw := path[path.size() - 1]
 	for k in 3:
-		var off := Vector3((k - 1) * 0.03 * side, -0.01, 0.0)
-		var big := 1.6 if k == 1 else 1.0
+		var off := Vector3((k - 1) * 0.027 * side, 0.012, 0.0)
+		var big := 1.7 if k == 1 else 1.2
 		var pts := PackedVector3Array()
 		var rr := PackedFloat32Array()
 		for j in 6:
 			var t := j / 5.0
-			pts.append(paw + off + Vector3(0, -0.03 - t * t * 0.07 * big, -0.02 - t * 0.09 * big))
+			pts.append(paw + off + Vector3(0, -0.02 - t * t * 0.1 * big, -0.025 - t * 0.09 * big))
 			rr.append(lerpf(0.016 * big, 0.002, t))
 		claws.add_tube(pts, rr, 8, true, true)
 	var claw_mat := StandardMaterial3D.new()

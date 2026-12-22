@@ -18,6 +18,7 @@ signal exit_broken
 const SnoutBuilder := preload("res://scripts/player/snout_builder.gd")
 const ModelLibrary := preload("res://scripts/model_library.gd")
 const DirtFx := preload("res://scripts/world/dirt_fx.gd")
+const TouchFx := preload("res://scripts/player/touch_fx.gd")
 const TONGUE_SHADER := preload("res://shaders/tongue.gdshader")
 
 ## O focinho é desenhado em escala reduzida bem perto da câmera: na tela fica
@@ -68,6 +69,9 @@ var t_follow := -1
 var _path_tanajura := -1
 ## Grupinho de cogumelos no caminho da língua (ou -1) e o que está preso nela.
 var _path_mushroom := -1
+## A língua reta encosta em alguma coisa dura (chão, monte, pedra, tronco).
+var _path_solid := false
+var t_solid := false
 var t_mushroom := -1
 var t_stuck := PackedInt32Array()
 var _stuck_offsets: Array[Vector3] = []
@@ -137,7 +141,13 @@ const DIG_AIM_MARGIN := 0.35
 const DIG_AIM_RANGE := 4.5
 var arm_anim := 0.0
 var _dig_swipe := 0.0
-var _dig_sound := 0.0
+## Batidas das garras já dadas (uma pata de cada vez).
+var _dig_beat := 0
+## Ritmo das garras (rad/s): uma batida a cada PI.
+const PAW_SPEED := 14.0
+## Ponto do balanço em que a garra bate (rad), um pouco antes do fim da descida.
+const PAW_HIT := PI * 0.5 - 0.5
+var touch_fx: Node3D
 var _tremor_anim := 0.0
 var shake := 0.0
 var _shake_time := 0.0
@@ -221,7 +231,7 @@ func _ready() -> void:
 		viewmodel.add_child(snout_mi)
 	for side in [-1.0, 1.0]:
 		var pivot := Node3D.new()
-		pivot.position = Vector3(side * 0.2, -0.62, 0.05)
+		pivot.position = Vector3(side * 0.2, -0.5, -0.08)
 		viewmodel.add_child(pivot)
 		var arm := MeshInstance3D.new()
 		arm.mesh = SnoutBuilder.build_arm(side)
@@ -240,6 +250,9 @@ func _ready() -> void:
 	tongue_mi.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400))
 	tongue_mi.visible = false
 	add_child(tongue_mi)
+	touch_fx = TouchFx.new()
+	touch_fx.name = "TouchFx"
+	add_child(touch_fx)
 	Settings.changed.connect(func(): camera.fov = Settings.fov)
 
 
@@ -663,6 +676,7 @@ func _start_flick() -> void:
 	else:
 		t_follow = _path_tanajura
 	t_target = target
+	t_solid = _path_solid and t_follow < 0
 	t_state = Tongue.OUT
 	t_time = 0.0
 	GameState.count("licks")
@@ -681,10 +695,12 @@ func _straight_target() -> Vector3:
 	q.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var target := origin + fwd * (reach + 0.5)
-	if not hit.is_empty():
+	_path_solid = not hit.is_empty()
+	if _path_solid:
 		target = hit.position
 	var off := target - mouth
 	if off.length() > reach:
+		_path_solid = false
 		target = mouth + off.normalized() * reach
 	# Tanajura voando no caminho: a língua para nela (e não no chão atrás).
 	_path_tanajura = swarm.tanajura_on_path(origin, target, GameState.capture_radius())
@@ -741,12 +757,28 @@ func _capture() -> void:
 	if res.queen_protected and t_stuck.is_empty():
 		queen_blocked.emit()
 		Sfx.play("deny", -8.0)
+	if t_stuck.is_empty() and t_mushroom < 0:
+		if not res.queen_protected:
+			_miss()
+	else:
+		touch_fx.pop(TouchFx.DROPS, t_target)
 	if t_stuck.size() > 0:
 		GameState.count("licks_hit")
 		Sfx.play("slurp", -4.0, 1.0, 0.1)
 		# As vizinhas da que foi pega saem correndo (com Corrida nível 3, não).
 		if not GameState.insects_calm():
 			swarm.scare(t_target, SCARE_RADIUS)
+
+
+## Errou: um toque baixinho no que a língua bateu e, no chão, uns grãos de terra.
+func _miss() -> void:
+	if not t_solid:
+		return
+	if t_target.y - world.ground_height(t_target.x, t_target.z) < 0.08:
+		touch_fx.pop(TouchFx.GRAINS, t_target)
+		Sfx.play("dig", -19.0, 1.5, 0.12)
+	else:
+		Sfx.play("knock", -20.0, 1.5, 0.12)
 
 
 ## Olheiro: as formigas lá de dentro saem grudadas na ponta da língua.
@@ -956,11 +988,12 @@ func _update_abilities(delta: float) -> void:
 		dig_progress = 0.0
 	if _is_digging():
 		dig_progress += delta / GameState.dig_time()
-		_dig_swipe += delta * 11.0
-		_dig_sound -= delta
-		if _dig_sound <= 0.0:
-			_dig_sound = 0.18
+		if _paw_hit(delta):
 			Sfx.play("dig", -6.0, 1.0, 0.2)
+			var at := aim + _paw_side()
+			var y: float = world.ground_height(at.x, at.y) + dig_nest.cap_lift(dig_chamber, at)
+			touch_fx.pop(TouchFx.CLODS, Vector3(at.x, y + 0.03, at.y), yaw)
+			touch_fx.pop(TouchFx.PUFF, Vector3(at.x, y + 0.05, at.y))
 		dig_nest.set_dig_progress(dig_chamber, dig_progress)
 		if dig_progress >= 1.0:
 			dig_progress = 0.0
@@ -982,11 +1015,11 @@ func _update_abilities(delta: float) -> void:
 	near_exit = world.exit_breakable and not world.exit_open and world.near_exit(p2, 2.4)
 	if _breaking_exit():
 		exit_progress += delta / 1.6
-		_dig_swipe += delta * 11.0
-		_dig_sound -= delta
-		if _dig_sound <= 0.0:
-			_dig_sound = 0.16
+		if _paw_hit(delta):
 			Sfx.play("dig", -5.0, 0.8, 0.2)
+			var side := _paw_side()
+			touch_fx.pop(TouchFx.CHIPS, camera.global_position - camera.global_basis.z * 0.9 \
+				+ Vector3(side.x, -0.1, side.y), yaw)
 		if exit_progress >= 1.0:
 			exit_progress = 0.0
 			world.break_exit()
@@ -1136,6 +1169,26 @@ func _dust_ring(radius: float) -> void:
 	DirtFx.dust_ring(world, global_position, radius)
 
 
+## Um passo das garras cavando: verdadeiro quando uma delas bate.
+func _paw_hit(delta: float) -> bool:
+	if arm_anim <= 0.0:
+		# Começando: a primeira batida vem assim que a pata aparece.
+		_dig_swipe = PAW_HIT - PAW_SPEED * 0.12
+		_dig_beat = -1
+	_dig_swipe += delta * PAW_SPEED
+	var beat := floori((_dig_swipe - PAW_HIT) / PI)
+	if beat == _dig_beat:
+		return false
+	_dig_beat = beat
+	return true
+
+
+## Para que lado está a garra que bateu agora (x, z).
+func _paw_side() -> Vector2:
+	var side := 0.1 if _dig_beat % 2 == 0 else -0.1
+	return Vector2(cos(yaw), -sin(yaw)) * side
+
+
 func _update_arms(delta: float) -> void:
 	var working := _is_digging() or _breaking_exit()
 	var target := 1.0 if (working or _tremor_anim > 0.0) else 0.0
@@ -1144,8 +1197,9 @@ func _update_arms(delta: float) -> void:
 		var pivot := arm_pivots[k]
 		pivot.visible = arm_anim > 0.01
 		var side := -1.0 if k == 0 else 1.0
-		var swipe := sin(_dig_swipe + k * PI) * 0.35 if working else -_tremor_anim * 0.5
-		pivot.rotation = Vector3(lerpf(-1.4, 0.15, arm_anim) + swipe * arm_anim, side * 0.15, side * 0.1)
+		var late := (1.0 - Engine.get_physics_interpolation_fraction()) * _step_delta
+		var swipe := sin(_dig_swipe - late * PAW_SPEED + k * PI) * 0.35 if working else -_tremor_anim * 0.5
+		pivot.rotation = Vector3(lerpf(-1.4, 0.48, arm_anim) + swipe * arm_anim, side * 0.15, side * 0.1)
 
 
 # ------------------------------------------------------------- Bot de teste

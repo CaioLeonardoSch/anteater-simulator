@@ -165,6 +165,7 @@ func build(material: Material) -> void:
 
 
 ## Altura interpolada (bilinear) em qualquer ponto do mapa.
+## (ant_swarm.gd, _surface, repete esta conta: mudou aqui, mude lá.)
 func get_height(x: float, z: float) -> float:
 	var n := res + 1
 	var fx := clampf((x + size * 0.5) / cell, 0.0, res - 0.001)

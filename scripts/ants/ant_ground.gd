@@ -157,6 +157,7 @@ func warp(p: Vector2) -> Vector2:
 
 
 ## Altura de cima das pedras e troncos acima do chão.
+## (ant_swarm.gd, _surface, repete esta conta: mudou aqui, mude lá.)
 func extra_height(p: Vector2) -> float:
 	var fx := (p.x + size * 0.5) / cell - 0.5
 	var fz := (p.y + size * 0.5) / cell - 0.5

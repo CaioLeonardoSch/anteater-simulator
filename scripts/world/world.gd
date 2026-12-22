@@ -767,6 +767,7 @@ func vegetation_ai(model_name: String, target: Vector3) -> Node3D:
 
 ## Altura do chão (terreno + monte do formigueiro, se houver um ali).
 ## O tamanduá anda por cima dos montes, e as formigas também.
+## (ant_swarm.gd, _surface, repete esta conta: mudou aqui, mude lá.)
 func ground_height(x: float, z: float) -> float:
 	var h := terrain.get_height(x, z)
 	var ix := int(floor(x / NEST_GRID_CELL)) + _nest_grid_n / 2

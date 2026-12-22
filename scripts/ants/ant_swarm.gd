@@ -632,6 +632,15 @@ func _snap(i: int) -> void:
 	_from_pitch[i] = pitch[i]
 
 
+## Onde a formiga i aparece neste quadro (para o anel da mira).
+func drawn_pos(i: int) -> Vector3:
+	if mode[i] == Mode.GHOST:
+		var st: Vector4 = field.ant_state(field.chunks[origin_chunk[i]], origin_idx[i], true)
+		if st.w != INF:
+			return Vector3(st.x, st.y, st.z)
+	return _from_pos[i].lerp(pos[i], Engine.get_physics_interpolation_fraction())
+
+
 ## A da mira vai deixar o caminho de campo: sai de onde foi desenhada por
 ## último, e não de onde estava no passo anterior.
 func _leave_ghost(i: int) -> void:

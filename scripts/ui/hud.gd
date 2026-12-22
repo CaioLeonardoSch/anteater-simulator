@@ -1606,7 +1606,7 @@ class Crosshair extends Control:
 		# Língua Certeira: um anel pequeno na formiga que a língua vai buscar.
 		var ant: int = player.aim_ant
 		if ant >= 0 and ant < swarm.pos.size():
-			var p: Vector3 = swarm.pos[ant]
+			var p: Vector3 = swarm.drawn_pos(ant)
 			if not cam.is_position_behind(p):
 				var sp: Vector2 = get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(p)
 				if sp.distance_to(c) > r + 4.0:

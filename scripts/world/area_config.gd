@@ -66,6 +66,15 @@ var total_insects := 10000
 var trail_share := 0.2
 var roam_share := 0.35
 
+## Ipês-marco em lugar fixo (vegetation.gd, build_landmarks), só para a cor que o
+## sorteio do mapa não conseguiu pôr: "kind" ("ipe" = amarelo, "ipe_roxo"), "pos"
+## (x, z) e "seed" (forma e giro). Na área 1, um de cada lado para quem sai da
+## caverna: o roxo na beira da lagoa e o amarelo ao sul.
+var landmark_trees: Array = [
+	{"kind": "ipe", "pos": Vector2(0.7, 17.0), "seed": 23},
+	{"kind": "ipe_roxo", "pos": Vector2(-16.5, -15.8), "seed": 39},
+]
+
 ## Árvores de enfeite espalhadas pela clareira (vegetation.gd; a área 1 não
 ## tem) e, se > 0, quantos modelos diferentes (as outras repetem esses).
 var decor_trees := 0

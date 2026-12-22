@@ -206,6 +206,7 @@ func build() -> void:
 	mushrooms.name = "Cogumelos"
 	add_child(mushrooms)
 	mushrooms.build(self)
+	vegetation.build_landmarks(self)
 	giant_mound = GiantMound.new()
 	add_child(giant_mound)
 	giant_mound.build(mats, Color(0.92, 0.74, 0.6))

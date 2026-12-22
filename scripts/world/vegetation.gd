@@ -39,7 +39,7 @@ func build(world, rng: RandomNumberGenerator) -> void:
 		_put(tree, origin, rng, ground)
 		obstacles.append(Vector3(pos.x, pos.y, 0.6))
 		trees.append(tree)
-		landmarks.append({"name": "Ipê", "pos": pos})
+		landmarks.append({"name": "Ipê", "pos": pos, "kind": kind})
 	# Árvores retorcidas do cerrado: muitas perto dos penhascos, poucas no meio.
 	for i in 12:
 		var pos := _find_spot(world, rng, 16.0, 25.0, 3.0, 4.0, 2.0) if i < 10 else _find_spot(world, rng, 5.0, 14.0, 3.0, 6.0, 2.0)
@@ -140,6 +140,28 @@ func build(world, rng: RandomNumberGenerator) -> void:
 	_add_lods(self, {})
 	for o in obstacles:
 		terrain.mask_paint(o.x, o.y, o.z + 0.25, 2, 1.0)
+
+
+## Os ipês-marco de lugar fixo da área (AreaConfig.landmark_trees), para a cor que
+## ficou de fora: na área 1 as trilhas, os montes e as câmaras não deixam nenhuma
+## vaga com a folga que o sorteio pede. Cada um tem a sua semente e entra depois
+## dos cogumelos, sem pintar a máscara do capim: assim nada do mapa muda de lugar.
+func build_landmarks(world) -> void:
+	for mark in world.area.landmark_trees:
+		if landmarks.any(func(l): return l.kind == mark.kind):
+			continue
+		var pos: Vector2 = mark.pos
+		var rng := RandomNumberGenerator.new()
+		rng.seed = mark.seed
+		var origin := Vector3(pos.x, world.terrain.get_height(pos.x, pos.y) - 0.05, pos.y)
+		var tree := _ai("ipe_amarelo" if mark.kind == "ipe" else "ipe_roxo", Vector3(0, 8.0, 0), 0.35, 3.0)
+		if tree == null:
+			tree = Props.build_tree(rng, world.mats, mark.kind)
+		_put(tree, origin, rng, Callable(world.terrain, "get_height"))
+		_add_lods(tree, {})
+		obstacles.append(Vector3(pos.x, pos.y, 0.6))
+		trees.append(tree)
+		landmarks.append({"name": "Ipê", "pos": pos, "kind": mark.kind})
 
 
 ## Mais árvores em volta dos penhascos (no pé e no alto deles) e uma mata

@@ -28,6 +28,7 @@ const GROUND_SIZE := 256.0
 static func make(total: int, trail_share: float, roam_share: float, trees: int, models: int) -> AreaConfig:
 	var area := AreaConfig.new()
 	var one := AreaConfig.new()
+	area.landmark_trees = []
 	area.clearing_radius = RADIUS
 	area.play_radius = RADIUS - (one.clearing_radius - one.play_radius)
 	area.grass_extent = RADIUS + (one.grass_extent - one.clearing_radius)

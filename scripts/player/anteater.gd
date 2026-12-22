@@ -962,7 +962,7 @@ func _update_abilities(delta: float) -> void:
 	if controls_enabled and Input.is_action_just_pressed("jump") and is_on_floor() and not _is_digging():
 		_jump_request = true
 		_jump_speed = JUMP_SPEED
-		Sfx.play("step", -8.0, 0.85)
+		Sfx.play("step", -8.0, 0.85, 0.1, 4)
 	var want_tremor := controls_enabled and Input.is_action_just_pressed("tremor")
 	if bot and GameState.can_tremor() and tremor_cd <= 0.0:
 		# Tremor quando vale a pena: um bolo de insetos em volta, ou o alvo
@@ -1074,7 +1074,7 @@ func do_tremor() -> void:
 	_jump_speed = GameState.tremor_jump_speed()
 	_stomp_pending = true
 	GameState.count("tremors")
-	Sfx.play("step", -4.0, 0.7)
+	Sfx.play("step", -4.0, 0.7, 0.1, 4)
 
 
 func _stomp() -> void:

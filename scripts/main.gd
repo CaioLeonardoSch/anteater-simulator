@@ -61,6 +61,7 @@ var _bot_log_t := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_base_time_scale = Engine.time_scale
+	_bind_menu_buttons()
 	ui = CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
@@ -439,6 +440,42 @@ func _input(event: InputEvent) -> void:
 		else:
 			tab_ui.show_page(page)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		# B do controle (e o Esc, se a pausa mudou de tecla). Com uma lista
+		# aberta não chega aqui: a janela dela fica com o evento e se fecha.
+		_go_back()
+
+
+## Volta uma tela: a mesma coisa que o botão Voltar, ou continuar o jogo.
+func _go_back() -> void:
+	if state == State.MENU and menus.current() != "title" \
+			or state == State.PAUSED and menus.current() != "pause":
+		menus.show_screen("title" if state == State.MENU else "pause")
+		get_viewport().set_input_as_handled()
+	elif state in [State.PAUSED, State.TREE]:
+		get_viewport().set_input_as_handled()
+		# B também é o Tremor: o jogo só volta depois do passo de física deste
+		# aperto, senão o tamanduá pulava ao fechar o menu.
+		var from := state
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if state != from:
+			return
+		if from == State.TREE:
+			_close_tree()
+		elif menus.current() == "pause":
+			_resume()
+
+
+## O Godot não liga nenhum botão do controle a confirmar e voltar nos menus:
+## A confirma e B volta.
+func _bind_menu_buttons() -> void:
+	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var ev := InputEventJoypadButton.new()
+		ev.device = -1
+		ev.button_index = pair[1]
+		if not InputMap.action_has_event(pair[0], ev):
+			InputMap.action_add_event(pair[0], ev)
 
 
 func _unhandled_input(event: InputEvent) -> void:

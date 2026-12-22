@@ -34,6 +34,7 @@ static var _bold: FontVariation
 static var _display: FontVariation
 static var _display_bold: FontVariation
 static var _caps: FontVariation
+static var _quiet_focus := false
 
 
 ## Textos (Alegreya Sans): números alinhados e um pouco mais de espaço entre as
@@ -292,5 +293,21 @@ static func button(text: String, min_width: float = 320.0) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(min_width, 56)
 	b.mouse_entered.connect(func(): Sfx.play("ui_hover", -14.0, 1.0, 0.05))
+	focus_sound(b)
 	b.pressed.connect(func(): Sfx.play("ui_click", -8.0))
 	return b
+
+
+## O mesmo som do mouse em cima, quando o controle ou o teclado escolhe `c`.
+## O clique do mouse também dá o foco, mas já tem o som dele.
+static func focus_sound(c: Control, volume_db: float = -14.0) -> void:
+	c.focus_entered.connect(func():
+		if not _quiet_focus and Input.get_mouse_button_mask() == 0:
+			Sfx.play("ui_hover", volume_db, 1.0, 0.05))
+
+
+## Foco que o jogo dá sozinho (ao abrir uma tela, por exemplo): sem som.
+static func focus_quietly(c: Control) -> void:
+	_quiet_focus = true
+	c.grab_focus()
+	_quiet_focus = false

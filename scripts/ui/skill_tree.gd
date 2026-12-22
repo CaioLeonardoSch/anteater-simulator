@@ -71,6 +71,7 @@ func _ready() -> void:
 		node.pressed.connect(_on_node_pressed.bind(u.id))
 		node.focus_entered.connect(_show_tip.bind(u.id))
 		node.focus_exited.connect(_on_focus_lost)
+		UiTheme.focus_sound(node, -16.0)
 		node.mouse_entered.connect(_on_hover.bind(u.id))
 		node.mouse_exited.connect(_on_unhover.bind(u.id))
 		_canvas.add_child(node)
@@ -376,7 +377,7 @@ func open() -> void:
 ## Mostra uma habilidade (com a explicação dela), como se o cursor estivesse nela.
 func show_skill(id: String) -> void:
 	if _nodes.has(id):
-		(_nodes[id] as Control).grab_focus.call_deferred()
+		UiTheme.focus_quietly.call_deferred(_nodes[id])
 
 
 # ------------------------------------------------------------------ Desenho

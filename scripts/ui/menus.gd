@@ -48,6 +48,7 @@ func _ready() -> void:
 
 
 func show_screen(screen_name: String) -> void:
+	_cancel_rebind()
 	for k in _screens:
 		_screens[k].visible = (k == screen_name)
 	_current = screen_name
@@ -57,7 +58,7 @@ func show_screen(screen_name: String) -> void:
 	if screen_name != "":
 		var first := _find_first_button(_screens[screen_name])
 		if first:
-			first.grab_focus.call_deferred()
+			UiTheme.focus_quietly.call_deferred(first)
 
 
 ## O mundo e as formigas, para as contas das estatísticas.
@@ -232,7 +233,7 @@ func _build_slots() -> Control:
 		h.add_child(b)
 		var del := UiTheme.button("Apagar", 170)
 		del.custom_minimum_size = Vector2(170, 74)
-		del.pressed.connect(_confirm_delete.bind(del, slot))
+		del.pressed.connect(_confirm_delete.bind(del, slot, b))
 		h.add_child(del)
 		rows.append([b, del, slot])
 	var back := UiTheme.button("Voltar", 260)
@@ -271,10 +272,12 @@ static func _utc_offset() -> int:
 	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 
 
-func _confirm_delete(b: Button, slot: int) -> void:
+func _confirm_delete(b: Button, slot: int, slot_button: Button) -> void:
 	if b.get_meta("armed", false):
 		GameState.delete_saved_game(slot)
 		_update_slots_now()
+		# O "Apagar" sumiu com o foco: ele passa para o botão deste jogo.
+		UiTheme.focus_quietly(slot_button)
 		return
 	b.set_meta("armed", true)
 	b.text = "Certeza?"
@@ -470,9 +473,21 @@ func _start_rebind(action: String) -> void:
 	_sync_keys()
 
 
+## Desiste da troca de tecla (ao sair da tela ou da aba, com Esc, B ou Start).
+func _cancel_rebind() -> void:
+	if _rebinding != "":
+		_rebinding = ""
+		_sync_keys()
+
+
 ## Esperando uma tecla nova: a próxima tecla ou botão do mouse vira a tecla da ação.
 func _input(event: InputEvent) -> void:
 	if _rebinding == "" or not visible:
+		return
+	if event is InputEventJoypadButton and event.pressed \
+			and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		get_viewport().set_input_as_handled()
+		_cancel_rebind()
 		return
 	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) \
 		or (event is InputEventMouseButton and event.pressed
@@ -500,6 +515,7 @@ func _settings_page(stack: Control) -> GridContainer:
 
 
 func _show_settings_tab(i: int) -> void:
+	_cancel_rebind()
 	for k in _settings_pages.size():
 		_settings_pages[k].visible = k == i
 		_settings_tab_buttons[k].set_pressed_no_signal(k == i)
@@ -527,6 +543,7 @@ func _add_option(grid: GridContainer, key: String, text: String, names: Array, v
 	ob.custom_minimum_size = Vector2(330, 44)
 	ob.set_meta("values", values)
 	ob.item_selected.connect(_on_option.bind(key, ob))
+	UiTheme.focus_sound(ob)
 	grid.add_child(ob)
 	_settings_controls[key] = ob
 
@@ -540,6 +557,7 @@ func _add_check(grid: GridContainer, key: String, text: String) -> void:
 	_setting_label(grid, text)
 	var cb := CheckBox.new()
 	cb.toggled.connect(func(on): Settings.set_value(key, on))
+	UiTheme.focus_sound(cb)
 	grid.add_child(cb)
 	_settings_controls[key] = cb
 
@@ -553,6 +571,7 @@ func _add_slider(grid: GridContainer, key: String, text: String, lo: float, hi: 
 	sl.custom_minimum_size = Vector2(330, 32)
 	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sl.value_changed.connect(func(x): Settings.set_value(key, x))
+	UiTheme.focus_sound(sl)
 	grid.add_child(sl)
 	_settings_controls[key] = sl
 

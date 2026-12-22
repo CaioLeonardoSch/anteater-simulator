@@ -397,6 +397,7 @@ func _build_settings() -> Control:
 	_add_option(g, "sniff_color_index", "Cor do faro", Settings.SNIFF_COLOR_NAMES)
 	_add_option(g, "hints_level", "Dicas", Settings.HINTS_NAMES)
 	_add_check(g, "show_hud", "Mostrar a interface (HUD)")
+	_add_option(g, "hud_size", "Tamanho do HUD", Settings.HUD_SIZE_NAMES, Settings.HUD_SIZES)
 	# Controles
 	_build_controls_page(stack)
 	# Áudio

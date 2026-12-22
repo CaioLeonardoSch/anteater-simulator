@@ -172,6 +172,8 @@ func _build_game() -> void:
 	hud = Hud.new()
 	ui.add_child(hud)
 	hud.setup(player, swarm, colony, world)
+	get_window().size_changed.connect(_fit_ui)
+	Settings.changed.connect(_fit_ui)
 	hud.visible = false
 	exploration = Exploration.new()
 	exploration.name = "Exploration"
@@ -188,6 +190,7 @@ func _build_game() -> void:
 	DevTools.mark("tamanduá, interface e foto do mapa")
 	ui.move_child(menus, -1)
 	menus.setup_stats(world, colony)
+	_fit_ui(true)
 	menus.play_pressed.connect(_on_play_pressed)
 	menus.continue_pressed.connect(_on_continue_pressed)
 	menus.slot_chosen.connect(_on_slot_chosen)
@@ -225,6 +228,20 @@ func _build_game() -> void:
 func _apply_sniff_color() -> void:
 	swarm.set_sniff_color(Settings.sniff_color())
 	world.scent_marks.set_color(Settings.sniff_color())
+
+
+## Tamanho do HUD (configurações) e o menor tamanho das letras nesta janela.
+## `force`: a interface acabou de ser criada e ainda não tem esses tamanhos.
+func _fit_ui(force: bool = false) -> void:
+	var px := get_window().get_final_transform().get_scale().y
+	var hud_px := px * Settings.hud_size
+	if not force and is_equal_approx(px, UiTheme.ui_px) and is_equal_approx(hud_px, UiTheme.hud_px):
+		return
+	UiTheme.ui_px = px
+	UiTheme.hud_px = hud_px
+	hud.set_hud_scale(Settings.hud_size)
+	for c in ui.get_children():
+		UiTheme.refit(c, c == hud)
 
 
 ## A interface some com "Mostrar a interface" desligado (ou --nohud nos testes).

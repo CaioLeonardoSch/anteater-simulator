@@ -396,7 +396,7 @@ func _back_rect() -> Rect2:
 
 ## Largura do chip de uma tecla.
 func _key_width(key: String) -> float:
-	return UiTheme.display_bold_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16.0
+	return UiTheme.display_bold_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(14)).x + 16.0
 
 
 ## Fundo, moldura do mapa, a legenda (à direita) e as teclas embaixo.
@@ -433,7 +433,7 @@ func _key(at: Vector2, key: String, what: String) -> float:
 	var kr := Rect2(at + Vector2(0, 4), Vector2(kw, 22))
 	draw_rect(kr, Color(0.04, 0.028, 0.024, 0.85))
 	draw_rect(kr.grow(-0.5), Color(gold, 0.85), false, 1.0)
-	draw_string(kf, kr.position + Vector2(8.0, 16.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, gold)
+	draw_string(kf, kr.position + Vector2(8.0, 16.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(14), gold)
 	var f: Font = UiTheme.semi_font()
 	draw_string(f, Vector2(kr.end.x + 8.0, kr.position.y + 16.5), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiTheme.SAND)
 	return kr.end.x + 8.0 + f.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
@@ -467,10 +467,10 @@ func _legend(at: Vector2) -> void:
 			MapOverlay.diamond(self, ic, 5.0, row[1])
 		else:
 			Glyphs.paint(self, row[0], ic, 8.0, row[1])
-		draw_string(f, Vector2(rect.position.x + 40.0, cy + 6.0), row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiTheme.SAND)
+		draw_string(f, Vector2(rect.position.x + 40.0, cy + 6.0), row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(16), UiTheme.SAND)
 		if row[3] != "":
-			var tw := nf.get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			draw_string(nf, Vector2(rect.end.x - 12.0 - tw, cy + 6.0), row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiTheme.PALE)
+			var tw := nf.get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(16)).x
+			draw_string(nf, Vector2(rect.end.x - 12.0 - tw, cy + 6.0), row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(16), UiTheme.PALE)
 
 
 ## O retângulo do mapa: fundo e as áreas fechadas (pretas, com o paredão em
@@ -531,7 +531,7 @@ class Port extends Control:
 			draw_arc(p, r, 0, TAU, 32, Color(UT.GOLD, 0.6), 1.5, true)
 			GL.paint(self, "lock", p, r * 0.55, UT.SAND)
 			var num := str(a.id)
-			var fs := int(14.0 + 6.0 * s)
+			var fs: int = UT.fs(int(14.0 + 6.0 * s))
 			var tw := df.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(df, p + Vector2(-tw * 0.5, r + fs + 2.0), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UT.SAND, 0.8))
 
@@ -669,6 +669,8 @@ class MapOverlay extends Control:
 			GL.paint(self, "mound", p + Vector2(0, -1), r * 0.55, Color(gold, 0.4))
 		if n.cleaned or s < 0.6 or not (_seen(n.center2) or hot):
 			return
+		var fs: int = UT.fs(13)
+		var line := fs + 2.0
 		# Câmaras desse formigueiro (as do monte e as do campo em volta).
 		var total: int = n.chambers.size()
 		var done: int = n.clean_chambers()
@@ -686,19 +688,19 @@ class MapOverlay extends Control:
 		else:
 			var f: Font = UT.display_bold_font()
 			var txt := "%d/%d" % [done, total]
-			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var w := tw + 24.0
-			draw_rect(Rect2(Vector2(p.x - w * 0.5, y - 7.5), Vector2(w, 15.0)), Color(0.04, 0.028, 0.022, 0.8))
+			draw_rect(Rect2(Vector2(p.x - w * 0.5, y - line * 0.5), Vector2(w, line)), Color(0.04, 0.028, 0.022, 0.8))
 			diamond_outline(self, Vector2(p.x - w * 0.5 + 9.0, y), 3.0, gold)
-			draw_string(f, Vector2(p.x - w * 0.5 + 17.0, y + 5.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UT.PALE)
+			draw_string(f, Vector2(p.x - w * 0.5 + 17.0, y + fs * 0.38), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UT.PALE)
 		# Quantos insetos ainda faltam neste formigueiro (trilha, passeio, câmaras e rainha).
 		var nf: Font = UT.display_bold_font()
 		var cnt := _thousands(n.remaining())
-		var cw := nf.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 22.0
-		var cy := y + 14.0
-		draw_rect(Rect2(Vector2(p.x - cw * 0.5, cy - 7.5), Vector2(cw, 15.0)), Color(0.04, 0.028, 0.022, 0.8))
+		var cw := nf.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 22.0
+		var cy := y + line - 1.0
+		draw_rect(Rect2(Vector2(p.x - cw * 0.5, cy - line * 0.5), Vector2(cw, line)), Color(0.04, 0.028, 0.022, 0.8))
 		GL.paint(self, "ant", Vector2(p.x - cw * 0.5 + 9.0, cy), 5.5, UT.SAND)
-		draw_string(nf, Vector2(p.x - cw * 0.5 + 17.0, cy + 5.0), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UT.PALE)
+		draw_string(nf, Vector2(p.x - cw * 0.5 + 17.0, cy + fs * 0.38), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UT.PALE)
 
 	## 12345 -> "12 345"
 	static func _thousands(v: int) -> String:

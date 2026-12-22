@@ -135,7 +135,7 @@ class Card extends Control:
 		if found:
 			var font: Font = UT.display_font()
 			var fs := 19
-			while fs > 13 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 24.0:
+			while fs > UT.fs(13) and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 24.0:
 				fs -= 1
 			var y := photo_rect.end.y + (size.y - photo_rect.end.y) * 0.5 + fs * 0.35
 			draw_string(font, Vector2(12.0, y), title, HORIZONTAL_ALIGNMENT_CENTER, size.x - 24.0, fs, UT.PALE)

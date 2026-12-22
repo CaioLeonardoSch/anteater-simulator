@@ -387,6 +387,8 @@ func show_skill(id: String) -> void:
 ## entre as habilidades, o medalhão do centro com os pontos e os nomes.
 class TreeCanvas extends Control:
 	const UT := preload("res://scripts/ui/ui_theme.gd")
+	## Metade da largura das abas (com as teclas do lado) e dos botões de baixo.
+	const BAR_HALF := 380.0
 	var tree
 	var _stars: Array[Vector4] = []
 
@@ -453,8 +455,8 @@ class TreeCanvas extends Control:
 		draw_string(font, c + Vector2(-nsz.x * 0.5, 9), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 42, UT.PALE)
 		var word := "PONTO" if pts == 1 else "PONTOS"
 		var cf: Font = UT.caps_font()
-		var wsz := cf.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
-		draw_string(cf, c + Vector2(-wsz.x * 0.5, 30), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UT.MUTED)
+		var wsz := cf.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, UT.fs(13))
+		draw_string(cf, c + Vector2(-wsz.x * 0.5, 30), word, HORIZONTAL_ALIGNMENT_LEFT, -1, UT.fs(13), UT.MUTED)
 		# Nome de cada ramo, no caminho entre o centro e a 1ª habilidade dele.
 		for b in GameState.BRANCHES.size():
 			var branch: Dictionary = GameState.BRANCHES[b]
@@ -489,11 +491,16 @@ class TreeCanvas extends Control:
 					prev = tree.node_pos(String(last.requires[0]))
 				var dir := (lp - prev).normalized()
 				# Encostado na última habilidade, sem cobrir o círculo nem o preço.
-				var half := _pill_size(branch.lines[col], 14, false) * 0.5
+				var half := _pill_size(branch.lines[col], UT.fs(14), false) * 0.5
 				var gap: float = tree.NODE_R + 12.0 + absf(dir.x) * half.x + absf(dir.y) * half.y
 				if dir.y > 0.3:
 					gap += 16.0
-				_pill(lp + dir * gap, branch.lines[col], 14, branch.color, false)
+				var at := lp + dir * gap
+				# Em cima das abas ou dos botões de baixo, o nome vai para o lado.
+				if absf(at.x - c.x) - half.x < BAR_HALF \
+						and (at.y - half.y < tree.HEADER_H + 4.0 or at.y + half.y > size.y - 90.0):
+					at = lp + Vector2(signf(dir.x) * (tree.NODE_R + 12.0 + half.x), 0.0)
+				_pill(at, branch.lines[col], UT.fs(14), branch.color, false)
 
 	## Ligação: escura (0), clara (1, a próxima que dá para aprender) ou dourada (2, aprendida).
 	func _link(a: Vector2, b: Vector2, lit: int, _bcol: Color) -> void:
@@ -638,15 +645,16 @@ class SkillNode extends Button:
 			# Preço embaixo.
 			var font: Font = UT.display_bold_font()
 			var txt := str(cost)
-			var tsz := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
+			var fs: int = UT.fs(15)
+			var tsz := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			var y := c.y + radius + (19.0 if root else 15.0)
-			var rect := Rect2(Vector2(c.x - tsz.x * 0.5 - 6, y - 12), Vector2(tsz.x + 12, 17))
+			var rect := Rect2(Vector2(c.x - tsz.x * 0.5 - 6, y - fs + 3), Vector2(tsz.x + 12, fs + 2))
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = Color(0.05, 0.03, 0.025, 0.9)
 			sb.set_corner_radius_all(8)
 			draw_style_box(sb, rect)
 			var tc := color.lightened(0.3) if can else Color(0.75, 0.66, 0.56, 0.9 if state == 1 else 0.6)
-			draw_string(font, Vector2(c.x - tsz.x * 0.5, y + 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, tc)
+			draw_string(font, Vector2(c.x - tsz.x * 0.5, y + 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
 
 	## Bolinhas em cima do círculo, uma por clique: cheias (douradas) as
 	## compradas, vazias as que faltam. Só nas habilidades de 2 ou 3 cliques.

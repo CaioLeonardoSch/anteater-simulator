@@ -120,6 +120,8 @@ func setup(p, sw, col, w) -> void:
 
 
 var _badge_key: PanelContainer
+## Espaço da bússola até a borda da tela: o contador e uma folga.
+const COMPASS_SIDE := 397.0
 ## O texto do aviso grande, com as teclas ainda como {ação}.
 var _big_text := ""
 
@@ -149,6 +151,7 @@ func _ready() -> void:
 	_compass = Compass.new()
 	add_child(_compass)
 	_place(_compass, Control.PRESET_CENTER_TOP, Vector2(-350, 10), Vector2(700, 104))
+	resized.connect(_fit_compass)
 	_crosshair = Crosshair.new()
 	add_child(_crosshair)
 	_place(_crosshair, Control.PRESET_CENTER, Vector2(-40, -40), Vector2(80, 80))
@@ -182,6 +185,20 @@ func _ready() -> void:
 	_popups.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_popups)
+
+
+## Tamanho do HUD: tudo maior ou menor, ainda preenchendo a tela inteira.
+func set_hud_scale(k: float) -> void:
+	scale = Vector2.ONE * k
+	set_anchor_and_offset(SIDE_RIGHT, 1.0 / k, 0.0)
+	set_anchor_and_offset(SIDE_BOTTOM, 1.0 / k, 0.0)
+
+
+## A bússola encolhe se não couber entre o contador e a coluna da direita.
+func _fit_compass() -> void:
+	var w := minf(Compass.BAND_W + 60.0, size.x - 2.0 * COMPASS_SIDE)
+	_compass.offset_left = -w * 0.5
+	_compass.offset_right = w * 0.5
 
 
 ## Texto sobre o cenário: sem contorno, com uma sombra escura macia por trás.
@@ -612,8 +629,8 @@ func _on_bonus(points: int) -> void:
 	_soft_shadow(l)
 	# Por cima do painel (a camada dos "+1" fica embaixo dele).
 	add_child(l)
-	var r := _points_value.get_global_rect()
-	l.position = r.position - get_global_rect().position + Vector2(r.size.x + 22.0, 2.0)
+	var r: Rect2 = get_global_transform().affine_inverse() * _points_value.get_global_rect()
+	l.position = r.position + Vector2(r.size.x + 22.0, 2.0)
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "position:y", l.position.y - 16.0, 1.1).set_ease(Tween.EASE_OUT)
@@ -1047,7 +1064,7 @@ class Card extends Control:
 			draw_string(vf, Vector2(right - vw, H * 0.5 + 7.5), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, value_col)
 		var avail := right - x0 - (vw + 10.0 if vw > 0.0 else 0.0)
 		var ts := 19
-		while ts > 14 and vf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > avail:
+		while ts > UT.hud_fs(14) and vf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > avail:
 			ts -= 1
 		var second := pips_total > 0 or bar >= 0.0 or sub != ""
 		var ty := 28.0 if second else H * 0.5 + 6.5
@@ -1068,7 +1085,7 @@ class Card extends Control:
 			draw_rect(br, Color(value_col, 0.2))
 			draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(bar, 0.0, 1.0), br.size.y)), value_col)
 		elif sub != "":
-			draw_string(UT.caps_font(), Vector2(x0, 46.0), sub.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, value_col)
+			draw_string(UT.caps_font(), Vector2(x0, 46.0), sub.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, UT.hud_fs(12), value_col)
 
 
 ## Pilha de cartões no canto direito: o mais novo em cima; os mais antigos
@@ -1171,11 +1188,11 @@ class HintRow extends Control:
 
 	func _measure(p: Dictionary) -> float:
 		if p.has("action"):
-			return UT.display_bold_font().get_string_size(Prompts.key(p.action), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 12.0
+			return UT.display_bold_font().get_string_size(Prompts.key(p.action), HORIZONTAL_ALIGNMENT_LEFT, -1, UT.hud_fs(14)).x + 12.0
 		if p.has("text"):
-			return UT.semi_font().get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			return UT.semi_font().get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UT.hud_fs(17)).x
 		if p.has("num"):
-			return UT.display_font().get_string_size(p.num, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			return UT.display_font().get_string_size(p.num, HORIZONTAL_ALIGNMENT_LEFT, -1, UT.hud_fs(17)).x
 		if p.has("icon"):
 			return 20.0
 		return float(p.get("gap", 0.0))
@@ -1202,16 +1219,18 @@ class HintRow extends Control:
 			if p.has("action"):
 				var col: Color = p.get("col", UT.GOLD)
 				var f: Font = UT.display_bold_font()
-				var r := Rect2(Vector2(x, cy - 10.5), Vector2(w, 21.0))
+				var fs: int = UT.hud_fs(14)
+				var h := fs + 7.0
+				var r := Rect2(Vector2(x, cy - h * 0.5), Vector2(w, h))
 				draw_rect(r, Color(0.04, 0.028, 0.024, 0.82))
 				draw_rect(r.grow(-0.5), Color(col, 0.85), false, 1.0)
-				draw_string(f, Vector2(x + 6.0, _baseline(f, 14, cy)), Prompts.key(p.action), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+				draw_string(f, Vector2(x + 6.0, _baseline(f, fs, cy)), Prompts.key(p.action), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 			elif p.has("text"):
 				var f: Font = UT.semi_font()
-				_shadowed(f, Vector2(x, _baseline(f, 17, cy)), p.text, 17, p.get("col", UT.CREAM))
+				_shadowed(f, Vector2(x, _baseline(f, UT.hud_fs(17), cy)), p.text, UT.hud_fs(17), p.get("col", UT.CREAM))
 			elif p.has("num"):
 				var f: Font = UT.display_font()
-				_shadowed(f, Vector2(x, _baseline(f, 17, cy)), p.num, 17, p.get("col", UT.PALE))
+				_shadowed(f, Vector2(x, _baseline(f, UT.hud_fs(17), cy)), p.num, UT.hud_fs(17), p.get("col", UT.PALE))
 			elif p.has("icon"):
 				var c := Vector2(x + 10.0, cy)
 				Glyphs.paint(self, p.icon, c + Vector2(0, 1.5), 9.0, Color(0, 0, 0, 0.7))
@@ -1254,30 +1273,31 @@ class SniffChip extends Control:
 		var scent: Color = Settings.sniff_color()
 		var nf: Font = UT.display_font()
 		var df: Font = UT.semi_font()
-		var cw := nf.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var dw := df.get_string_size(dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if dist != "" else 0.0
+		var fs: int = UT.hud_fs(16)
+		var cw := nf.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var dw := df.get_string_size(dist, HORIZONTAL_ALIGNMENT_LEFT, -1, UT.hud_fs(14)).x if dist != "" else 0.0
 		var chs := str(chambers)
-		var chw := nf.get_string_size(chs, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var chw := nf.get_string_size(chs, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var w := 10.0 + 18.0 + 7.0 + cw + (6.0 + dw if dist != "" else 0.0) + (14.0 + 12.0 + 6.0 + chw if chambers >= 0 else 0.0) + 10.0
 		var r := Rect2(Vector2((size.x - w) * 0.5, 0.0), Vector2(w, size.y))
 		draw_rect(r, Color(0.04, 0.028, 0.024, 0.86))
 		draw_rect(r.grow(-0.5), Color(scent, 0.6), false, 1.0)
 		var cy := size.y * 0.5
-		var base := cy + (nf.get_ascent(16) - nf.get_descent(16)) * 0.5
+		var base := cy + (nf.get_ascent(fs) - nf.get_descent(fs)) * 0.5
 		var x := r.position.x + 10.0
 		Glyphs.paint(self, "nose", Vector2(x + 10.0, cy), 8.5, scent.lightened(0.3))
 		x += 18.0 + 7.0
-		draw_string(nf, Vector2(x, base), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UT.CREAM)
+		draw_string(nf, Vector2(x, base), count, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UT.CREAM)
 		x += cw
 		if dist != "":
 			x += 6.0
-			draw_string(df, Vector2(x, base), dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UT.MUTED)
+			draw_string(df, Vector2(x, base), dist, HORIZONTAL_ALIGNMENT_LEFT, -1, UT.hud_fs(14), UT.MUTED)
 			x += dw
 		if chambers >= 0:
 			x += 14.0
 			Glyphs.paint(self, "diamond", Vector2(x + 6.0, cy), 7.5, scent)
 			x += 12.0 + 6.0
-			draw_string(nf, Vector2(x, base), chs, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UT.CREAM)
+			draw_string(nf, Vector2(x, base), chs, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UT.CREAM)
 
 
 ## Jogo salvo: um anel dourado girando no canto, sem texto. Se não deu para
@@ -1316,10 +1336,11 @@ class SaveIcon extends Control:
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		if _failed:
 			var f: Font = UT.semi_font()
-			var w := f.get_string_size(FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-			var at := Vector2(-w - 10.0, c.y + (f.get_ascent(17) - f.get_descent(17)) * 0.5)
-			draw_string_outline(f, at, FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0, 0, 0, 0.6))
-			draw_string(f, at, FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UT.CREAM)
+			var fs: int = UT.hud_fs(17)
+			var w := f.get_string_size(FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := Vector2(-w - 10.0, c.y + (f.get_ascent(fs) - f.get_descent(fs)) * 0.5)
+			draw_string_outline(f, at, FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.6))
+			draw_string(f, at, FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UT.CREAM)
 		draw_arc(c, r, 0, TAU, 40, Color(gold, 0.3), 2.0, true)
 		draw_arc(c, r, _spin, _spin + PI * 0.75, 20, gold, 2.0, true)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)]), gold)
@@ -1359,7 +1380,7 @@ class Compass extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _band() -> Rect2:
-		return Rect2(Vector2((size.x - BAND_W) * 0.5, BAND_TOP), Vector2(BAND_W, BAND_H))
+		return Rect2(Vector2(30.0, BAND_TOP), Vector2(size.x - 60.0, BAND_H))
 
 	func _x_for(dir_yaw: float) -> float:
 		var b := _band()
@@ -1387,7 +1408,8 @@ class Compass extends Control:
 		draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0),
 			p + Vector2(0, -r)]), col, 1.5, true)
 
-	func _text_centered(font: Font, x: float, baseline: float, text: String, fsize: int, col: Color) -> void:
+	func _text_centered(font: Font, x: float, baseline: float, text: String, base_size: int, col: Color) -> void:
+		var fsize: int = UT.hud_fs(base_size)
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 		draw_string(font, Vector2(x - w * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 
@@ -1416,7 +1438,9 @@ class Compass extends Control:
 		var f: Font = UT.display_font()
 		var dist: float = nest.global_position.distance_to(player.global_position)
 		var text := "%d m" % int(dist)
-		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var fs: int = UT.hud_fs(15)
+		var fs2: int = UT.hud_fs(14)
+		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var total: int = nest.chambers.size()
 		var done: int = nest.clean_chambers()
 		var pw := total * 10.0 - 4.0 if total > 0 else 0.0
@@ -1424,7 +1448,7 @@ class Compass extends Control:
 		if not nest.cleaned:
 			for e in [["trail", int(nest.pool)], ["roam", int(nest.roamers_left())], ["diamond", int(nest.residents_left())]]:
 				if int(e[1]) > 0:
-					parts.append([e[0], str(e[1]), f.get_string_size(str(e[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x])
+					parts.append([e[0], str(e[1]), f.get_string_size(str(e[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x])
 		var crown: bool = nest.queen_alive
 		var partw := 0.0
 		for e in parts:
@@ -1432,11 +1456,11 @@ class Compass extends Control:
 		if crown:
 			partw += 12.0 + 14.0
 		var w := 10.0 + tw + (9.0 + pw if total > 0 else 0.0) + partw + 10.0
-		var r := Rect2(Vector2(top_center.x - w * 0.5, top_center.y), Vector2(w, 22.0))
+		var r := Rect2(Vector2(top_center.x - w * 0.5, top_center.y), Vector2(w, fs + 7.0))
 		r.position.x = clampf(r.position.x, 0.0, size.x - r.size.x)
 		draw_rect(r, Color(0.04, 0.028, 0.024, 0.92))
 		draw_rect(r.grow(-0.5), Color(UT.GOLD, 0.75), false, 1.0)
-		draw_string(f, Vector2(r.position.x + 10.0, r.end.y - 6.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UT.PALE)
+		draw_string(f, Vector2(r.position.x + 10.0, r.end.y - 6.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UT.PALE)
 		var x := r.position.x + 10.0 + tw + 9.0 + 3.0
 		var cy := r.get_center().y
 		for i in total:
@@ -1450,7 +1474,7 @@ class Compass extends Control:
 			x += 12.0
 			Glyphs.paint(self, e[0], Vector2(x + 7.0, cy), 6.0 if e[0] != "diamond" else 5.0, UT.SAND)
 			x += 14.0 + 3.0
-			draw_string(f, Vector2(x, r.end.y - 6.0), e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UT.CREAM)
+			draw_string(f, Vector2(x, r.end.y - 6.0), e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, UT.CREAM)
 			x += float(e[2])
 		if crown:
 			x += 12.0
@@ -1541,12 +1565,13 @@ class Compass extends Control:
 			var md := Vector2(player.global_position.x, player.global_position.z).distance_to(mk)
 			var mtxt := "%d m" % int(md)
 			var mf: Font = UT.display_bold_font()
-			var mw := mf.get_string_size(mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 30.0
-			var mr := Rect2(Vector2(mx - mw * 0.5, b.position.y - 26.0), Vector2(mw, 20.0))
+			var mfs: int = UT.hud_fs(13)
+			var mw := mf.get_string_size(mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x + 30.0
+			var mr := Rect2(Vector2(mx - mw * 0.5, b.position.y - 13.0 - mfs), Vector2(mw, mfs + 7.0))
 			draw_rect(mr, Color(0.04, 0.028, 0.024, 0.85))
 			draw_rect(mr.grow(-0.5), Color(UT.PALE, 0.6), false, 1.0)
 			Glyphs.paint(self, "pin", Vector2(mr.position.x + 11.0, mr.get_center().y - 1.0), 10.0, UT.PALE)
-			draw_string(mf, Vector2(mr.position.x + 21.0, mr.end.y - 5.0), mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UT.PALE)
+			draw_string(mf, Vector2(mr.position.x + 21.0, mr.end.y - 5.0), mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs, UT.PALE)
 			# Chegou: o marcador some sozinho.
 			if md < 2.5:
 				GameState.marker = Vector2.INF
@@ -1638,6 +1663,7 @@ class AbilityIcon extends Control:
 	var cooldown := 0.0
 	var seconds := 0.0
 	var progress := 0.0
+	const KEY_MAX_W := 106.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1681,8 +1707,15 @@ class AbilityIcon extends Control:
 		# Tecla na base do círculo.
 		var cf: Font = UT.caps_font()
 		var key := key_text.to_upper()
-		var kw := cf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
-		var kr := Rect2(Vector2(c.x - kw * 0.5, c.y + r - 7.0), Vector2(kw, 17.0))
+		var kfs: int = UT.hud_fs(11)
+		if cf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x > KEY_MAX_W:
+			# Nome comprido ("Clique dir."): sem o espaço entre as letras.
+			cf = UT.bold_font()
+			key = key_text
+			while kfs > 11 and cf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x > KEY_MAX_W:
+				kfs -= 1
+		var kw := cf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x + 14.0
+		var kr := Rect2(Vector2(c.x - kw * 0.5, c.y + r - 7.0), Vector2(kw, kfs + 6.0))
 		draw_rect(kr, Color("0b0807"))
 		var kcol := gold if primary else UT.BRONZE
 		if locked:
@@ -1691,14 +1724,15 @@ class AbilityIcon extends Control:
 		var ktext := gold if primary else UT.SAND
 		if locked:
 			ktext = Color(0.7, 0.66, 0.6)
-		draw_string(cf, Vector2(kr.position.x + 7.0, kr.end.y - 4.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ktext)
+		draw_string(cf, Vector2(kr.position.x + 7.0, kr.end.y - 4.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs, ktext)
 		# Nome embaixo.
 		var nf: Font = UT.bold_font()
-		var nw := nf.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var npos := Vector2(c.x - nw * 0.5, c.y + r + 30.0)
+		var nfs: int = UT.hud_fs(16)
+		var nw := nf.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+		var npos := Vector2(c.x - nw * 0.5, maxf(c.y + r + 30.0, kr.end.y + nfs))
 		# Contorno escuro: o nome fica legível em cima do focinho, do capim e do céu.
-		draw_string_outline(nf, npos + Vector2(0, 1), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0, 0, 0, 0.75))
-		draw_string(nf, npos, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UT.CREAM if not locked else Color(0.8, 0.77, 0.72))
+		draw_string_outline(nf, npos + Vector2(0, 1), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 5, Color(0, 0, 0, 0.75))
+		draw_string(nf, npos, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, UT.CREAM if not locked else Color(0.8, 0.77, 0.72))
 
 	func _padlock(c: Vector2) -> void:
 		var metal := Color(0.55, 0.49, 0.42)

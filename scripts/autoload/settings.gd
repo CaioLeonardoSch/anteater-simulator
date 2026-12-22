@@ -27,6 +27,8 @@ const SNIFF_COLORS := [Color(1.0, 0.16, 0.12), Color(0.2, 0.95, 1.0), Color(1.0,
 ## Dicas: Todas (também ensina os controles, cada um até você usar), Poucas (só
 ## o que dá para fazer perto de você) e Nenhuma.
 const HINTS_NAMES := ["Todas", "Poucas", "Nenhuma"]
+const HUD_SIZE_NAMES := ["Pequeno", "Normal", "Grande", "Muito grande"]
+const HUD_SIZES := [0.9, 1.0, 1.15, 1.3]
 
 ## Cada preset de qualidade escolhe todos os itens de "Gráficos".
 const PRESETS := [
@@ -104,6 +106,8 @@ var run_toggle: bool = false
 var dig_toggle: bool = false
 ## Mostrar a interface durante o jogo (desligar é bom para fotos).
 var show_hud: bool = true
+## Tamanho da interface do jogo (1 = normal).
+var hud_size: float = 1.0
 ## Mostra no canto da tela o FPS e quanto tempo o processador e a placa de
 ## vídeo levam por quadro (para medir o desempenho). F3 liga e desliga.
 var show_perf: bool = false
@@ -427,6 +431,7 @@ func load_settings() -> void:
 	run_toggle = bool(cfg.get_value("input", "run_toggle", run_toggle))
 	dig_toggle = bool(cfg.get_value("input", "dig_toggle", dig_toggle))
 	show_hud = bool(cfg.get_value("game", "show_hud", show_hud))
+	hud_size = clampf(float(cfg.get_value("game", "hud_size", hud_size)), HUD_SIZES[0], HUD_SIZES[-1])
 	show_perf = bool(cfg.get_value("video", "show_perf", show_perf))
 	bindings.clear()
 	if cfg.has_section("keys"):
@@ -488,6 +493,7 @@ func save_settings() -> void:
 	cfg.set_value("input", "run_toggle", run_toggle)
 	cfg.set_value("input", "dig_toggle", dig_toggle)
 	cfg.set_value("game", "show_hud", show_hud)
+	cfg.set_value("game", "hud_size", hud_size)
 	cfg.set_value("video", "show_perf", show_perf)
 	# As estatísticas da versão de teste não existem mais.
 	if cfg.has_section("stats"):

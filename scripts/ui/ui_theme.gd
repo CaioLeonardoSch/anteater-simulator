@@ -264,10 +264,43 @@ static func _box(bg: Color, border: Color, border_w: int = 1, radius: int = 3) -
 	return b
 
 
+## Menor letra da interface, em pixels da tela. Em 1920 × 1080 a letra menor já
+## tinha isso; em 1280 × 720 ela ficava com 9.
+const MIN_PX := 13.0
+## Numa janela bem pequena a letra para de crescer aqui, senão não cabe mais.
+const MIN_MAX := 20
+## Pixels da tela por unidade da interface, nos menus e no HUD (que tem tamanho
+## próprio nas configurações). O Main atualiza quando a janela muda.
+static var ui_px := 1.0
+static var hud_px := 1.0
+
+
+## Tamanho de letra que não fica menor que MIN_PX na tela: nos menus...
+static func fs(size: int) -> int:
+	return maxi(size, mini(ceili(MIN_PX / ui_px - 0.1), MIN_MAX))
+
+
+## ...e no HUD.
+static func hud_fs(size: int) -> int:
+	return maxi(size, mini(ceili(MIN_PX / hud_px - 0.1), MIN_MAX))
+
+
+## Refaz as letras de tudo que está dentro de `root` (a janela mudou).
+static func refit(root: Node, hud: bool = false) -> void:
+	for n in root.get_children():
+		refit(n, hud)
+	if root is Label and root.has_meta("fs"):
+		var size: int = root.get_meta("fs")
+		root.add_theme_font_size_override("font_size", hud_fs(size) if hud else fs(size))
+	elif root is Control:
+		root.queue_redraw()
+
+
 static func label(text: String, size: int = 22, color: Color = CREAM, bold: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.set_meta("fs", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", color)
 	if bold:
 		l.add_theme_font_override("font", bold_font())

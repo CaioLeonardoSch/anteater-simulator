@@ -421,8 +421,7 @@ func _markers_on() -> bool:
 
 ## Centro do losango do cartão, na tela.
 func _card_point() -> Vector2:
-	var r := _icon.get_global_rect()
-	return r.get_center() - get_global_rect().position
+	return get_global_transform().affine_inverse() * _icon.get_global_rect().get_center()
 
 
 # ------------------------------------------------------------------ Quadro
@@ -582,10 +581,11 @@ func _draw() -> void:
 	var dist: float = player.global_position.distance_to(_target)
 	var txt := "%d m" % int(round(dist))
 	var font: Font = UiTheme.display_bold_font()
-	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var fs := UiTheme.hud_fs(16)
+	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var tp := aim + Vector2(-w * 0.5, 40.0)
-	draw_string(font, tp + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0, 0, 0, 0.7 * a))
-	draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(PALE, a))
+	draw_string(font, tp + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7 * a))
+	draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PALE, a))
 
 
 ## Ponto do alvo na tela; atrás da câmera ou fora dela, vai para a borda (pelo
@@ -595,7 +595,7 @@ func _screen_point(cam: Camera3D, pos: Vector3) -> Vector2:
 	var margin := 48.0
 	var center := vp * 0.5
 	if not cam.is_position_behind(pos):
-		var s := cam.unproject_position(pos)
+		var s := get_global_transform_with_canvas().affine_inverse() * cam.unproject_position(pos)
 		if Rect2(Vector2.ONE * margin, vp - Vector2.ONE * margin * 2.0).has_point(s):
 			return s
 	# Direção do alvo em relação à câmera, no plano da tela.

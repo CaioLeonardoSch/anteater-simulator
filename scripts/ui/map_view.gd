@@ -215,7 +215,8 @@ func map_px(m: Vector2) -> Vector2:
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	# Fechar o Caderno esconde só o pai: `visible` continuaria verdadeiro.
+	if not is_visible_in_tree():
 		return
 	time += delta
 	_gamepad(delta)
@@ -269,7 +270,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey) or not event.pressed:
+	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed:
 		return
 	if event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 		zoom_at(1.25, port.size * 0.5)
@@ -324,6 +325,8 @@ func icon_scale() -> float:
 ## Abre a aba: atualiza a névoa e os números.
 func open() -> void:
 	visible = true
+	# Y que já vinha apertado do jogo não marca sozinho: tem de soltar e apertar.
+	_joy_y = Input.is_joy_button_pressed(0, JOY_BUTTON_Y)
 	take_shot()
 	if exploration:
 		_mat.set_shader_parameter("fog", exploration.texture())

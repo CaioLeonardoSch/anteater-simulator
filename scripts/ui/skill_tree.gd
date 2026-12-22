@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 
 ## Com o controle (ou as setas), a primeira direção apertada escolhe a 1ª habilidade.
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or _first_node == null:
+	if not is_visible_in_tree() or _first_node == null:
 		return
 	for a in ["ui_left", "ui_right", "ui_up", "ui_down"]:
 		if event.is_action_pressed(a) and get_viewport().gui_get_focus_owner() == null:

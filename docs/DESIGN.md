@@ -142,9 +142,10 @@ incrementais em 1ª pessoa de novembro de 2026: **uma área só, gigante** (uns
 250 m), num mapa à parte, com um começo parecido com a área 1, uma mata
 densa e escura (a maior parte) e o cupinzeiro gigante, que dá para subir por
 dentro, andar por andar, comendo os cupins das salas. Ele fica no lugar das
-áreas 2 a 4. Começa com 300 mil insetos (um teste de peso diz o número
-final), com a economia de hoje sem mudanças, sem automação, mapa aberto com
-trava por força, de 4 a 6 horas. **Ainda não foi feito**; o plano e as
+áreas 2 a 4. Tem 300 mil insetos, 70% deles morando nas câmaras (decidido
+depois do teste de peso), com a economia de hoje sem mudanças, sem
+automação, mapa aberto com trava por força, de 4 a 6 horas. **Ainda não
+foi feito**; o plano e as
 decisões estão em [`modo-cupinzeiro.md`](modo-cupinzeiro.md).
 
 ### A área 1 (a demo), decidida em 02/11/2026
@@ -483,9 +484,9 @@ Ainda a ajustar:
 
 ## 5. Ainda em aberto
 
-- **Modo Cupinzeiro:** quantos insetos ele vai ter (o teste de peso diz) e o
-  que fazer quando a árvore de habilidades acabar (os testes dizem); a lista
-  está na seção 13 de [`modo-cupinzeiro.md`](modo-cupinzeiro.md).
+- **Modo Cupinzeiro:** o que fazer quando a árvore de habilidades acabar (os
+  testes dizem); a lista está na seção 13 de
+  [`modo-cupinzeiro.md`](modo-cupinzeiro.md).
 - **O vídeo de abertura:** o tamanduá acordando na caverna (fica para depois).
 - **A formiga das árvores e os cupins:** passaram para o modo Cupinzeiro, que
   fica no lugar das áreas 2 a 4: a proposta (formiga de embaúba,
@@ -843,3 +844,4 @@ acertar a duração com testes.
 | 28/11/2026 | Os dois modos | Jogar começava o jogo (ou abria os jogos salvos) | Jogar abre a escolha entre **Clareira** (o jogo de hoje, que continua como está) e **Cupinzeiro** (o modo novo); cada um com os seus 3 jogos salvos |
 | 28/11/2026 | Modo Cupinzeiro: insetos e economia | — | 300 mil insetos para começar (um teste de peso diz o número final: 300 mil, 500 mil ou 1 milhão). A economia é a de hoje, sem mudanças até testar: os mesmos preços e marcos; só cai o cadeado de "Área 2", e entram Empinar, Sacudir e Rasgar, comprados na árvore |
 | 28/11/2026 | Modo Cupinzeiro: conteúdo | — | Uma área nova e maior (a clareira não é reaproveitada); na mata, tronco caído, árvore oca e ninho de papelão no galho (sem a correição); 12 colecionáveis, só coleção; o fim termina ali (a vista do topo, as estatísticas e a volta ao menu) |
+| 29/11/2026 | Modo Cupinzeiro: quantos insetos | 300 mil para começar, na proporção de hoje (no plano, 60 mil nas trilhas, 105 mil passeando e 135 mil nas câmaras); o teste de peso diria o número final (300 mil, 500 mil ou 1 milhão) | **300 mil**, na proporção **10/20/70**: 10% nas trilhas, 20% passeando e 70% morando nas câmaras. No teste de peso (seção 15 de [`modo-cupinzeiro.md`](modo-cupinzeiro.md)), os 300 mil ainda não chegam aos 60 quadros por segundo (de 4 a 40 no Média): pesa o processador, porque cada formiga confere todos os obstáculos do mapa. A recomendação de lá pede quatro consertos antes da B1 e uma nova medição |

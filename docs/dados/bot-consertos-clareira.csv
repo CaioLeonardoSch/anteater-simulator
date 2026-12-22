@@ -1,0 +1,295 @@
+tempo;insetos;formigueiros;pontos_sobrando;habilidades;tremores;evento;detalhe
+0.1;0;0;0;0;0;progresso;
+5.4;1;0;0;0;0;objetivo;lick
+30.1;31;0;3;0;0;progresso;
+43.8;50;0;0;1;0;compra;lingua_segurar;Lambida Rápida 1/1;5
+43.8;50;0;0;1;0;objetivo;eat50
+45.2;51;0;0;1;0;objetivo;learn
+60.1;70;0;2;1;0;progresso;
+90.1;95;0;4;1;0;progresso;
+120.2;125;0;7;1;0;progresso;
+150.2;140;0;9;1;0;progresso;
+180.2;160;0;11;1;0;progresso;
+210.2;196;0;14;1;0;progresso;
+213.2;200;0;15;2;0;marco;1
+240.2;231;0;18;2;0;progresso;
+257.2;250;0;0;3;0;compra;garras_cavar;Cavar 1/1;20
+270.3;265;0;1;3;0;progresso;
+300.3;296;0;4;3;0;progresso;
+330.3;332;0;8;3;0;progresso;
+349.0;350;0;0;4;0;compra;patas_folego;Fôlego 1/1;10
+360.4;360;0;1;4;0;progresso;
+390.4;394;0;4;4;0;progresso;
+407.9;411;0;6;4;0;marco;2
+407.9;411;0;6;4;0;objetivo;dig
+420.4;415;0;6;4;0;progresso;
+450.5;437;0;8;4;0;progresso;
+480.5;459;0;10;4;0;progresso;
+510.8;480;0;13;4;0;progresso;
+541.3;514;0;16;4;0;progresso;
+571.4;540;0;19;4;0;progresso;
+583.8;550;0;0;5;0;compra;faro_rastro_1;Rastro nível 1 1/1;20
+601.6;572;0;2;5;0;progresso;
+631.7;607;0;5;5;0;progresso;
+652.2;630;0;0;6;0;compra;lingua_bocado_1;Bocado nível 1 1/3;8
+661.7;652;0;2;6;0;progresso;
+691.8;676;0;4;6;0;progresso;
+722.0;694;0;6;6;0;progresso;
+752.1;713;0;8;6;0;progresso;
+782.2;735;0;10;6;0;progresso;
+803.8;750;0;0;7;0;compra;garras_rapidez_1;Rapidez nível 1 1/3;12
+812.3;753;0;0;7;0;progresso;
+842.4;768;0;1;7;0;progresso;
+872.5;782;0;3;7;0;progresso;
+902.6;797;0;4;7;0;progresso;
+933.4;837;0;8;7;0;progresso;
+963.9;857;0;10;7;0;progresso;
+994.6;912;0;16;7;0;progresso;
+1025.5;938;0;18;7;0;progresso;
+1055.9;963;0;21;7;0;progresso;
+1072.3;1001;0;17;8;0;compra;patas_passada_1;Passada nível 1 1/3;8
+1072.3;1001;0;17;8;0;marco;3
+1086.6;1028;0;19;8;0;progresso;
+1117.0;1076;0;24;8;0;progresso;
+1147.9;1097;0;26;8;0;progresso;
+1177.9;1118;0;28;8;0;progresso;
+1183.9;1131;0;0;9;0;compra;faro_familia_1;Família nível 1 1/1;30
+1208.0;1143;0;1;9;0;progresso;
+1238.1;1159;0;2;9;0;progresso;
+1268.2;1178;0;4;9;0;progresso;
+1298.3;1195;0;6;9;0;progresso;
+1328.4;1209;0;7;9;0;progresso;
+1341.6;1231;0;0;10;0;compra;lingua_destreza_1;Destreza nível 1 1/3;10
+1358.5;1277;0;4;10;0;progresso;
+1388.5;1317;0;8;10;0;progresso;
+1419.4;1388;0;15;10;0;progresso;
+1419.4;1390;0;0;11;0;compra;garras_rapidez_1;Rapidez nível 1 2/3;16
+1450.2;1419;0;2;11;0;progresso;
+1480.5;1450;0;6;11;0;progresso;
+1502.5;1470;0;0;12;0;compra;patas_respiro_1;Respiro nível 1 1/2;8
+1510.5;1474;0;0;12;0;progresso;
+1540.7;1499;0;2;12;0;progresso;
+1570.9;1519;0;4;12;0;progresso;
+1601.1;1535;0;6;12;0;progresso;
+1631.7;1577;0;10;12;0;progresso;
+1635.0;1591;0;0;13;0;compra;lingua_mira_1;Mira nível 1 1/1;12
+1661.8;1654;0;6;13;0;progresso;
+1691.9;1685;0;9;13;0;progresso;
+1721.9;1720;0;13;13;0;progresso;
+1752.2;1776;0;18;13;0;progresso;
+1778.7;1790;0;0;14;0;compra;garras_rapidez_1;Rapidez nível 1 3/3;20
+1783.0;1800;0;1;14;0;progresso;
+1813.3;1830;0;4;14;0;progresso;
+1844.3;1875;0;8;14;0;progresso;
+1874.9;1908;0;11;14;0;progresso;
+1874.9;1910;0;0;15;0;compra;patas_folego_1;Fôlego nível 1 1/3;12
+1904.9;1955;0;4;15;0;progresso;
+1935.2;1973;0;6;15;0;progresso;
+1962.7;2051;0;0;16;0;compra;lingua_bocado_1;Bocado nível 1 2/3;14
+1965.9;2059;0;0;16;0;progresso;
+1996.9;2093;0;4;16;0;progresso;
+2027.8;2110;0;6;16;0;progresso;
+2058.9;2161;0;11;16;0;progresso;
+2089.8;2221;0;17;16;0;progresso;
+2120.7;2237;0;18;16;0;progresso;
+2151.1;2249;0;19;16;0;progresso;
+2181.6;2257;0;20;16;0;progresso;
+2212.5;2264;0;21;16;0;progresso;
+2243.3;2276;0;22;16;0;progresso;
+2274.1;2291;0;24;16;0;progresso;
+2292.1;2300;0;0;17;0;compra;garras_forca_1;Força nível 1 1/2;25
+2304.5;2306;0;0;17;0;progresso;
+2334.6;2313;0;1;17;0;progresso;
+2365.4;2326;0;2;17;0;progresso;
+2395.8;2342;0;4;17;0;progresso;
+2425.9;2360;0;6;17;0;progresso;
+2455.9;2376;0;7;17;0;progresso;
+2478.0;2420;0;0;18;0;compra;patas_passada_1;Passada nível 1 2/3;12
+2485.9;2432;0;1;18;0;progresso;
+2516.2;2483;0;6;18;0;progresso;
+2546.2;2493;0;7;18;0;progresso;
+2576.3;2554;0;13;18;0;progresso;
+2579.3;2560;0;0;19;0;compra;lingua_destreza_1;Destreza nível 1 2/3;14
+2606.4;2586;0;2;19;0;progresso;
+2636.7;2596;0;3;19;0;progresso;
+2667.3;2631;0;7;19;0;progresso;
+2697.6;2650;0;9;19;0;progresso;
+2728.5;2749;0;18;19;0;progresso;
+2759.5;2863;0;30;19;0;progresso;
+2772.3;2912;0;0;20;0;compra;garras_forca_1;Força nível 1 2/2;35
+2790.4;2980;0;7;20;0;progresso;
+2806.4;3031;0;0;21;0;compra;patas_respiro_1;Respiro nível 1 2/2;12
+2821.3;3092;0;6;21;0;progresso;
+2852.3;3151;0;12;21;0;progresso;
+2868.3;3190;0;0;22;0;compra;lingua_comprimento_1;Comprimento nível 1 1/3;16
+2883.2;3235;0;4;22;0;progresso;
+2914.1;3264;0;7;22;0;progresso;
+2945.1;3287;0;9;22;0;progresso;
+2972.8;3350;0;0;23;0;compra;patas_folego_1;Fôlego nível 1 2/3;16
+2976.0;3353;0;0;23;0;progresso;
+3006.3;3398;0;4;23;0;progresso;
+3036.5;3445;0;9;23;0;progresso;
+3055.6;3501;0;15;24;0;marco;5
+3064.8;3532;0;0;25;0;compra;lingua_destreza_1;Destreza nível 1 3/3;18
+3066.8;3539;0;0;25;0;progresso;
+3096.9;3583;0;5;25;0;progresso;
+3127.1;3664;0;13;25;0;progresso;
+3157.9;3710;0;18;25;0;progresso;
+3188.8;3795;0;26;25;0;progresso;
+3219.7;3833;0;30;25;0;progresso;
+3250.2;3852;0;32;25;0;progresso;
+3280.5;3903;0;37;25;0;progresso;
+3310.6;3923;0;39;25;0;progresso;
+3317.2;3930;0;0;26;0;compra;garras_forca_2;Força nível 2 1/2;40
+3340.7;3955;0;2;26;0;progresso;
+3371.5;3968;0;3;26;0;progresso;
+3401.9;3989;0;5;26;0;progresso;
+3432.7;4052;0;12;26;0;progresso;
+3454.1;4092;0;0;27;0;compra;patas_passada_1;Passada nível 1 3/3;16
+3463.7;4144;0;5;27;0;progresso;
+3494.0;4211;0;12;27;0;progresso;
+3524.3;4237;0;14;27;0;progresso;
+3546.9;4292;0;0;28;0;compra;lingua_comprimento_1;Comprimento nível 1 2/3;20
+3554.4;4313;0;2;28;0;progresso;
+3585.3;4384;0;9;28;0;progresso;
+3615.7;4430;0;14;28;0;progresso;
+3646.3;4461;0;17;28;0;progresso;
+3677.2;4598;0;30;28;0;progresso;
+3708.1;4712;0;42;28;0;progresso;
+3739.1;4742;0;45;28;0;progresso;
+3755.0;4792;0;0;29;0;compra;garras_forca_2;Força nível 2 2/2;50
+3770.0;4853;0;6;29;0;progresso;
+3799.9;4990;0;0;30;0;compra;patas_folego_1;Fôlego nível 1 3/3;20
+3800.9;4991;0;0;30;0;progresso;
+3831.9;5041;0;5;30;0;progresso;
+3862.8;5074;0;8;30;0;progresso;
+3893.7;5105;0;11;30;0;progresso;
+3924.6;5130;0;14;30;0;progresso;
+3955.6;5155;0;16;30;0;progresso;
+3970.5;5190;0;0;31;0;compra;lingua_olheiro_1;Olheiro nível 1 1/1;20
+3986.5;5234;0;4;31;0;progresso;
+4017.5;5299;0;10;31;0;progresso;
+4048.4;5333;0;14;31;0;progresso;
+4079.3;5383;0;19;31;0;progresso;
+4110.3;5434;0;24;31;0;progresso;
+4141.2;5485;0;29;31;0;progresso;
+4172.1;5538;0;34;31;0;progresso;
+4203.0;5570;0;38;31;0;progresso;
+4234.0;5607;0;41;31;0;progresso;
+4264.9;5692;0;50;31;0;progresso;
+4295.9;5758;0;56;31;0;progresso;
+4326.8;5797;0;60;31;0;progresso;
+4357.7;5852;0;66;31;0;progresso;
+4388.6;5882;0;69;31;0;progresso;
+4406.3;5890;0;0;32;0;compra;garras_tremor_1;Tremor nível 1 1/1;70
+4419.3;5896;0;0;32;1;progresso;
+4450.2;5938;0;4;32;2;progresso;
+4481.1;5996;0;10;32;4;progresso;
+4484.3;6001;0;11;32;4;marco;6
+4512.1;6019;0;12;32;5;progresso;
+4542.8;6052;0;16;32;6;progresso;
+4573.3;6103;0;21;32;8;progresso;
+4590.6;6141;0;0;33;9;compra;patas_corrida_1;Corrida nível 1 1/2;25
+4603.7;6165;0;2;33;9;progresso;
+4633.7;6206;0;6;33;10;progresso;
+4664.1;6254;0;11;33;12;progresso;
+4694.7;6343;0;20;33;13;progresso;
+4724.9;6396;0;25;33;15;progresso;
+4755.0;6423;0;28;33;16;progresso;
+4774.6;6440;0;0;34;17;compra;faro_rastro_2;Rastro nível 2 1/2;30
+4785.2;6451;0;1;34;18;progresso;
+4815.3;6490;0;5;34;19;progresso;
+4846.1;6520;0;8;34;21;progresso;
+4876.6;6562;0;12;34;22;progresso;
+4907.5;6578;0;13;34;23;progresso;
+4938.1;6649;0;20;34;24;progresso;
+4947.3;6661;0;0;35;25;compra;lingua_bocado_1;Bocado nível 1 3/3;22
+4968.4;6705;0;4;35;26;progresso;
+4998.4;6754;0;9;35;27;progresso;
+5029.3;6827;0;16;35;29;progresso;
+5059.8;6970;0;31;35;30;progresso;
+5068.4;7014;0;0;36;30;compra;patas_corrida_1;Corrida nível 1 2/2;35
+5090.2;7083;0;7;36;31;progresso;
+5120.7;7134;0;12;36;33;progresso;
+5151.6;7169;0;15;36;34;progresso;
+5182.5;7258;0;24;36;36;progresso;
+5207.1;7361;0;0;37;37;compra;faro_familia_2;Família nível 2 1/2;35
+5213.5;7367;0;0;37;37;progresso;
+5244.4;7409;0;4;37;39;progresso;
+5275.3;7504;0;14;37;40;progresso;
+5306.3;7555;0;19;37;41;progresso;
+5337.2;7599;0;23;37;42;progresso;
+5337.2;7601;0;0;38;42;compra;lingua_comprimento_1;Comprimento nível 1 3/3;24
+5368.1;7654;0;5;38;44;progresso;
+5398.6;7745;0;14;38;45;progresso;
+5425.4;7800;0;0;39;46;compra;patas_respiro_2;Respiro nível 2 1/2;20
+5428.6;7805;0;0;39;46;progresso;
+5459.5;7858;0;5;39;48;progresso;
+5490.5;7967;0;16;39;49;progresso;
+5497.9;8000;0;20;39;50;marco;7
+5521.4;8076;0;27;39;51;progresso;
+5552.3;8137;0;33;39;52;progresso;
+5583.3;8183;0;38;39;53;progresso;
+5591.8;8200;0;0;40;53;compra;faro_rastro_2;Rastro nível 2 2/2;40
+5613.8;8223;0;2;40;54;progresso;
+5644.0;8266;0;6;40;56;progresso;
+5674.3;8316;0;11;40;57;progresso;
+5704.4;8351;0;15;40;58;progresso;
+5734.6;8387;0;18;40;60;progresso;
+5764.7;8427;0;22;40;61;progresso;
+5794.8;8429;0;22;40;62;progresso;
+5824.9;8443;0;24;40;63;progresso;
+5832.6;8450;0;0;41;64;compra;lingua_mira_2;Mira nível 2 1/3;25
+5844.0;8467;1;21;41;64;marco;4
+5844.0;8467;1;21;41;64;formigueiro;Formigueiro Noroeste (médio)
+5844.2;8467;1;21;41;64;objetivo;nest
+5854.9;8470;1;22;41;65;progresso;
+5884.9;8481;1;23;41;66;progresso;
+5913.0;8500;1;0;42;67;compra;patas_passada_2;Passada nível 2 1/2;25
+5915.0;8503;1;0;42;67;progresso;
+5945.0;8588;1;8;42;68;progresso;
+5975.2;8714;1;21;42;70;progresso;
+6005.6;8823;1;32;42;71;progresso;
+6035.7;8872;1;37;42;72;progresso;
+6065.7;8916;1;41;42;73;progresso;
+6094.2;8950;1;0;43;74;compra;faro_familia_2;Família nível 2 2/2;45
+6095.8;8951;1;0;43;74;progresso;
+6096.8;8951;2;0;44;74;compra;lingua_olheiro_2;Olheiro nível 2 1/3;20
+6096.8;8952;2;0;44;74;formigueiro;Formigueiro Nordeste (pequeno)
+6106.8;8962;3;21;44;75;formigueiro;Formigueiro Norte (pequeno)
+6125.9;8977;3;22;44;76;progresso;
+6144.9;8997;4;14;45;77;compra;patas_respiro_2;Respiro nível 2 2/2;30
+6144.9;8998;4;14;45;77;formigueiro;Formigueiro do Centro (pequeno)
+6145.0;8998;4;14;45;77;objetivo;nests4
+6156.0;9033;4;18;45;77;progresso;
+6186.0;9081;4;23;45;79;progresso;
+6216.0;9138;4;28;45;80;progresso;
+6238.9;9158;5;50;45;81;formigueiro;Formigueiro Leste (pequeno)
+6246.0;9158;5;50;45;81;progresso;
+6276.1;9188;5;53;45;82;progresso;
+6306.1;9191;5;54;45;83;progresso;
+6336.1;9204;5;55;45;84;progresso;
+6366.1;9212;5;56;45;85;progresso;
+6396.1;9225;5;57;45;86;progresso;
+6426.1;9234;5;58;45;86;progresso;
+6456.2;9236;5;58;45;88;progresso;
+6486.2;9246;5;59;45;89;progresso;
+6516.2;9246;5;59;45;89;progresso;
+6544.4;9257;6;80;45;90;formigueiro;Formigueiro Sul (médio)
+6546.7;9266;6;81;45;90;progresso;
+6576.8;9389;6;93;45;92;progresso;
+6588.8;9452;6;0;46;92;compra;faro_familia_3;Família nível 3 1/1;100
+6606.8;9531;6;8;46;93;progresso;
+6636.8;9618;6;16;46;94;progresso;
+6666.8;9685;6;23;46;96;progresso;
+6674.0;9693;7;14;47;96;compra;lingua_bocado_2;Bocado nível 2 1/3;30
+6674.0;9694;7;14;48;96;formigueiro;Formigueiro Sudeste (pequeno)
+6674.0;9694;7;14;48;96;marco;8
+6674.0;9694;7;14;48;96;objetivo;rest
+6696.8;9740;7;19;48;97;progresso;
+6726.9;9794;7;24;48;99;progresso;
+6738.3;9800;8;10;49;99;compra;patas_passada_2;Passada nível 2 2/2;35
+6738.3;10000;8;0;50;99;compra;lingua_mira_2;Mira nível 2 2/3;30
+6738.3;10000;8;0;50;99;fim;
+6738.3;10000;8;0;50;99;formigueiro;Formigueiro da Rainha (grande)
+6738.3;10000;8;0;50;99;objetivo;queen

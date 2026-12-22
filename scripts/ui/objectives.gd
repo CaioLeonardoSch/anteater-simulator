@@ -271,7 +271,7 @@ func _progress(id: String) -> Vector2i:
 				return Vector2i(colony.nests_cleaned(), NESTS_GOAL)
 		"rest":
 			if colony != null:
-				var goal: int = GameState.GOAL - colony.queen_pit_start()
+				var goal: int = GameState.goal - colony.queen_pit_start()
 				return Vector2i(goal - colony.rest_left(), goal)
 	return Vector2i.ZERO
 

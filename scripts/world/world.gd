@@ -10,11 +10,13 @@ const TrailNetwork := preload("res://scripts/world/trail_network.gd")
 const Vegetation := preload("res://scripts/world/vegetation.gd")
 const Grass := preload("res://scripts/world/grass.gd")
 const Nest := preload("res://scripts/world/nest.gd")
+const PesoMounds := preload("res://scripts/world/peso_mounds.gd")
 const Props := preload("res://scripts/world/props.gd")
 const DirtFx := preload("res://scripts/world/dirt_fx.gd")
 const Mushrooms := preload("res://scripts/world/mushrooms.gd")
 const ScentMarks := preload("res://scripts/world/scent_marks.gd")
 const Cliffs := preload("res://scripts/world/cliffs.gd")
+const AreaConfig := preload("res://scripts/world/area_config.gd")
 const GiantMound := preload("res://scripts/world/giant_mound.gd")
 const WorldMap := preload("res://scripts/world/world_map.gd")
 const MeshBuilder := preload("res://scripts/procedural/mesh_builder.gd")
@@ -73,60 +75,38 @@ var _nest_grid_n := 0
 var _grass_quality_built := -1
 var _shadow_atlas := 0
 
-## 8 formigueiros numa clareira de ~50 m: 5 pequenos ("small", câmaras que
-## Cavar já abre) perto da caverna (o começo), 2 médios ("medium", câmaras
-## grandes, que pedem Fundura 1) e o grande ("big", com a rainha, que pede
-## Fundura 2) do lado da saída para a área 2.
-const NEST_LAYOUT := [
-	{"name": "Formigueiro Leste", "pos": Vector2(14, 3), "kind": "small"},
-	{"name": "Formigueiro Nordeste", "pos": Vector2(9, -11), "kind": "small"},
-	{"name": "Formigueiro Sudeste", "pos": Vector2(6, 14), "kind": "small"},
-	{"name": "Formigueiro Norte", "pos": Vector2(-3, -18), "kind": "small"},
-	{"name": "Formigueiro do Centro", "pos": Vector2(2, 1), "kind": "small"},
-	{"name": "Formigueiro Noroeste", "pos": Vector2(-9, -8), "kind": "medium"},
-	{"name": "Formigueiro Sul", "pos": Vector2(-6, 17), "kind": "medium"},
-	{"name": "Formigueiro da Rainha", "pos": Vector2(-15, 2), "kind": "big"},
-]
-## Arbustos onde as saúvas cortam folhas.
-const FOOD_LAYOUT := [
-	Vector2(10, -3), Vector2(-1, 9), Vector2(-15, -5), Vector2(2, -12), Vector2(-10, 10)]
-## Trilhas: [formigueiro, arbusto].
-const LINKS := [[0, 0], [1, 0], [1, 3], [2, 1], [3, 3], [4, 0], [4, 1],
-	[5, 2], [5, 3], [6, 1], [6, 4], [7, 2], [7, 4]]
+## O tamanho e o desenho da área (formigueiros, arbustos, trilhas, câmaras do
+## campo e quantos insetos). O padrão é a área 1: 8 formigueiros numa clareira
+## de ~50 m. Troque antes de build() para montar outra área.
+var area: AreaConfig = AreaConfig.new()
 ## Grade que diz qual formigueiro (se algum) cobre cada pedaço do mapa.
 const NEST_GRID_CELL := 2.0
-## Câmaras sozinhas no meio do campo, longe das trilhas (as formigas saem
-## delas para passear).
-const SATELLITE_COUNT := 12
-const SATELLITES_PER_NEST := 2
-const SATELLITE_SPACING := 6.0
-## Trilha de referência para espalhar as câmaras do campo (formigueiro Leste ->
-## arbusto 0).
-const START_LINK := [0, 0]
 
 
 func build() -> void:
+	DevTools.mark("")
 	_rng.seed = SEED
+	GameState.goal = area.total_insects
 	mats = Materials.new()
 	_build_environment()
 	# Formigueiros (tamanho de cada um) e o chão plano em volta deles.
 	var spots: Array[Vector3] = []
-	for i in NEST_LAYOUT.size():
+	for i in area.nest_layout.size():
 		var nest: Nest = Nest.new()
 		nest.name = "Nest%d" % i
-		var kind: String = NEST_LAYOUT[i].kind
+		var kind: String = area.nest_layout[i].kind
 		var r: float = {"small": _rng.randf_range(2.4, 2.75), "medium": _rng.randf_range(2.9, 3.15), "big": _rng.randf_range(3.3, 3.6)}[kind]
 		var h: float = {"small": _rng.randf_range(0.76, 0.88), "medium": _rng.randf_range(0.88, 0.98), "big": _rng.randf_range(1.0, 1.12)}[kind]
-		nest.setup(i, NEST_LAYOUT[i].name, NEST_LAYOUT[i].pos, r, h, kind == "big", kind == "medium")
+		nest.setup(i, area.nest_layout[i].name, area.nest_layout[i].pos, r, h, kind == "big", kind == "medium")
 		nests.append(nest)
 		spots.append(Vector3(nest.center2.x, nest.center2.y, r * 2.0 + 0.4))
 	_build_nest_grid()
-	for f in FOOD_LAYOUT:
+	for f in area.food_layout:
 		food_sources.append(f)
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
-	terrain.setup(SEED, spots)
+	terrain.setup(SEED, spots, area)
 	# Penhascos em volta: primeiro o formato (aplaina o chão da caverna e da
 	# passagem); a malha vem depois, com o terreno pronto.
 	cliffs = Cliffs.new()
@@ -135,7 +115,7 @@ func build() -> void:
 	cliffs.plan(terrain)
 	# Trilhas.
 	trails = TrailNetwork.new(SEED)
-	for link in LINKS:
+	for link in area.links:
 		var nest: Nest = nests[link[0]]
 		var food: Vector2 = food_sources[link[1]]
 		var dir := (food - nest.center2).normalized()
@@ -151,8 +131,8 @@ func build() -> void:
 	# Ponto ao lado da trilha de onde o jogo começava: ainda serve de referência
 	# para espalhar as câmaras do campo sempre nos mesmos lugares (assim os jogos
 	# salvos continuam valendo).
-	for k in LINKS.size():
-		if LINKS[k] == START_LINK:
+	for k in area.links.size():
+		if area.links[k] == area.start_link:
 			start_trail_index = k
 	var start_trail = trails.trails[start_trail_index]
 	var s0: float = start_trail.length * 0.5
@@ -168,10 +148,14 @@ func build() -> void:
 	for nest in nests:
 		nest.plan_chambers(_rng)
 	_plan_satellites()
+	DevTools.mark("planta: formigueiros, trilhas e câmaras do campo")
 	_plan_ponds()
 	_plan_cave_path()
+	DevTools.mark("lagoa e caminho da caverna")
 	terrain.build(mats.terrain)
+	DevTools.mark("terreno")
 	cliffs.build(mats)
+	DevTools.mark("penhascos")
 	# O tamanduá acorda no fundo da caverna, olhando para o cupinzeiro gigante.
 	player_start = cliffs.cave_spot()
 	var look := WorldMap.mound_world()
@@ -180,8 +164,19 @@ func build() -> void:
 	for nest in nests:
 		nest.position = Vector3(nest.center2.x, terrain.get_height(nest.center2.x, nest.center2.y), nest.center2.y)
 		nest.ground = ground_height
+		nest.start_ground = start_ground_height
 		add_child(nest)
-		nest.build(_rng, mats)
+		nest.start_build(mats)
+	# As contas dos montes (as malhas e o chão de cada um). No teste de peso,
+	# saem prontas de um arquivo depois da primeira vez (veja PesoMounds).
+	if DevTools.peso > 0:
+		PesoMounds.prepare(nests)
+	else:
+		for nest in nests:
+			nest.prepare_build()
+	for nest in nests:
+		nest.finish_build(_rng)
+	DevTools.mark("montes dos formigueiros")
 	_build_pond_log()
 	# Arbustos onde as saúvas cortam folhas.
 	for f in food_sources:
@@ -196,6 +191,7 @@ func build() -> void:
 	vegetation.name = "Vegetation"
 	add_child(vegetation)
 	vegetation.build(self, _rng)
+	DevTools.mark("arbustos, árvores e pedras")
 	if pond_log != null:
 		vegetation.logs.append(pond_log)
 	for f in food_sources:
@@ -217,7 +213,9 @@ func build() -> void:
 	grass = Grass.new()
 	grass.name = "Grass"
 	add_child(grass)
+	DevTools.mark("lagoa, tronco, cogumelos e cupinzeiro gigante")
 	grass.build(terrain, mats, _rng, Settings.grass_density(), Settings.grass_view_distance())
+	DevTools.mark("capim")
 	_grass_quality_built = Settings.grass_quality
 	_build_particles()
 	scent_marks = ScentMarks.new()
@@ -226,6 +224,7 @@ func build() -> void:
 	scent_marks.setup(self)
 	set_day_progress(0.0, true)
 	apply_graphics()
+	DevTools.mark("partículas, cheiro e luz")
 
 
 ## Até onde dá para andar nessa direção (penhascos, caverna e o tronco da saída).
@@ -706,21 +705,22 @@ func _splinters(at: Vector3) -> void:
 
 
 ## Espalha câmaras pelo campo, longe das trilhas, dos montes e dos arbustos.
-## Cada uma pertence ao formigueiro mais perto (no máximo SATELLITES_PER_NEST).
+## Cada uma pertence ao formigueiro mais perto (no máximo area.satellites_per_nest).
 ## Espalha as câmaras do campo por igual: para cada uma sorteia vários
 ## lugares possíveis e fica com o mais longe das câmaras e montes que já
 ## existem (assim nenhum pedaço do mapa fica vazio nem amontoado).
 func _plan_satellites() -> void:
 	var per_nest := {}
 	var tries := 0
-	while satellite_spots.size() < SATELLITE_COUNT and tries < 400:
+	while satellite_spots.size() < area.satellite_count and tries < area.satellite_tries:
 		tries += 1
 		var best := Vector2.INF
 		var best_owner: Nest = null
 		var best_d := -INF
 		for _cand in 40:
 			var a := _rng.randf() * TAU
-			var r := sqrt(_rng.randf_range(5.0 * 5.0, 22.0 * 22.0))
+			var r := sqrt(_rng.randf_range(area.satellite_min_radius * area.satellite_min_radius,
+				area.satellite_max_radius * area.satellite_max_radius))
 			var p := Vector2(cos(a), sin(a)) * r
 			if p.length() > walk_limit(p) - 3.0:
 				continue
@@ -735,11 +735,11 @@ func _plan_satellites() -> void:
 			if d < 0.0:
 				continue
 			for q in satellite_spots:
-				d = minf(d, p.distance_to(q) - SATELLITE_SPACING)
+				d = minf(d, p.distance_to(q) - area.satellite_spacing)
 			if d < 0.0:
 				continue
 			var owner := nearest_nest(p)
-			if int(per_nest.get(owner.index, 0)) >= SATELLITES_PER_NEST:
+			if int(per_nest.get(owner.index, 0)) >= area.satellites_per_nest:
 				continue
 			if d > best_d:
 				best_d = d
@@ -777,10 +777,22 @@ func ground_height(x: float, z: float) -> float:
 	return h
 
 
+## O mesmo chão no começo do jogo: os montes sem nenhuma câmara aberta.
+func start_ground_height(x: float, z: float) -> float:
+	var h := terrain.get_height(x, z)
+	var ix := int(floor(x / NEST_GRID_CELL)) + _nest_grid_n / 2
+	var iz := int(floor(z / NEST_GRID_CELL)) + _nest_grid_n / 2
+	if ix >= 0 and iz >= 0 and ix < _nest_grid_n and iz < _nest_grid_n:
+		var k := _nest_grid[iz * _nest_grid_n + ix]
+		if k >= 0:
+			h += nests[k].start_height(x, z)
+	return h
+
+
 ## Marca, numa grade de 2 m, as células cobertas por cada monte (eles não se
 ## encostam, então cada célula tem no máximo um formigueiro).
 func _build_nest_grid() -> void:
-	_nest_grid_n = int(Terrain.SIZE / NEST_GRID_CELL)
+	_nest_grid_n = int(area.terrain_size / NEST_GRID_CELL)
 	_nest_grid.resize(_nest_grid_n * _nest_grid_n)
 	_nest_grid.fill(-1)
 	var half := _nest_grid_n / 2

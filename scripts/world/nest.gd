@@ -94,7 +94,10 @@ class Chamber extends RefCounted:
 		var t := clampf((p2 - pos2).dot(ax), -half_len, half_len)
 		return p2.distance_to(pos2 + ax * t) - radius
 	var cap: Node3D
+	## O buraco aberto: só existe depois que a câmara abre (veja _pit_of).
 	var pit: Node3D
+	## Onde o gerador do visual estava quando chegou a vez deste buraco.
+	var pit_state := 0
 
 
 var index := 0
@@ -125,6 +128,15 @@ var used_ai_model := false
 ## Altura do chão (terreno + montes), dada pelo mundo: as câmaras do campo
 ## ficam no chão de verdade, e não na altura do monte.
 var ground: Callable
+## O mesmo chão no começo do jogo, sem nenhuma câmara aberta (é nele que os
+## buracos das câmaras são montados, na hora de abrir).
+var start_ground: Callable
+var _pit_building := false
+## O que as contas da montagem deixam pronto para o fim dela (veja prepare_build):
+## as malhas do monte, as das tampas (com a altura de cada uma) e o chão.
+var _prep_mound: Array = []
+var _prep_caps: Array = []
+var _prep_faces := PackedVector3Array()
 var _noise := FastNoiseLite.new()
 var _mats
 var _flowers: MultiMeshInstance3D
@@ -174,9 +186,21 @@ func dome_height(x: float, z: float) -> float:
 	var h := _mound_shape(lp)
 	if not used_ai_model:
 		for c in chambers:
-			if c.opened and not c.satellite and not c.royal:
+			# A mais de 2 raios da câmara, _pit_offset sempre dá 0 (a beirada
+			# torta muda o raio em no máximo 8%, e ele só conta até 1,6 raio):
+			# nem faz a conta.
+			if c.opened and not c.satellite and not c.royal \
+					and (lp - c.local).length_squared() < c.radius * c.radius * 4.0:
 				h += _pit_offset(c, lp)
 	return h
+
+
+## Altura do monte no começo do jogo: a de dome_height antes de abrir câmara.
+func start_height(x: float, z: float) -> float:
+	var lp := Vector2(x - center2.x, z - center2.y)
+	if lp.length_squared() >= radius * radius:
+		return 0.0
+	return _mound_shape(lp)
 
 
 ## Buraco do monte desmanchado: fundo no meio, um degrau, um patamar, outro
@@ -298,28 +322,116 @@ func plan_chambers(rng: RandomNumberGenerator) -> void:
 		c.pos2 = center2 + c.local
 
 
-func build(rng: RandomNumberGenerator, mats) -> void:
+## Começo da montagem: o modelo pronto do monte, se houver. A montagem tem
+## três partes, que o mundo chama separadas (esta, prepare_build e
+## finish_build): no teste de peso, as contas do meio saem prontas de um
+## arquivo depois da primeira vez (veja PesoMounds).
+func start_build(mats) -> void:
 	_mats = mats
-	# O visual usa um gerador só dele; o do mapa gasta os mesmos números de
-	# antes (no fim), para as plantas e o capim não mudarem de lugar.
-	var vr := RandomNumberGenerator.new()
-	vr.seed = 9100 + index * 7
 	var model := ModelLibrary.instantiate("formigueiro", Vector3(radius * 2.1, 0.0, radius * 2.1))
 	if model:
 		used_ai_model = true
 		_mound = model
-	else:
-		_mound = _build_procedural(vr, mats)
-	add_child(_mound)
+
+
+## As contas da montagem: as malhas do monte, das tampas e do chão, sem criar
+## nó nenhum (os nós saem em finish_build).
+func prepare_build() -> void:
+	# O visual usa um gerador só dele; o do mapa gasta os mesmos números de
+	# antes (no fim), para as plantas e o capim não mudarem de lugar.
+	var vr := RandomNumberGenerator.new()
+	vr.seed = 9100 + index * 7
+	if not used_ai_model:
+		_prep_mound = _procedural_parts(vr)
+	_prep_caps.clear()
 	for c in chambers:
-		# O buraco da rainha só é montado quando o monte é desmanchado.
-		c.pit = Node3D.new() if c.royal else _build_pit(c, vr, mats)
-		c.pit.visible = false
-		add_child(c.pit)
-		c.cap = _build_cap(c, vr, mats)
+		# O buraco da rainha só é montado quando o monte é desmanchado; o das
+		# outras, quando a câmara abre (montar todos aqui levava segundos com
+		# muitos formigueiros). Aqui ele só gasta os números do gerador, para
+		# as tampas saírem iguais.
+		if not c.royal:
+			c.pit_state = vr.state
+			_build_pit(c, vr, _mats, true)
+		_prep_caps.append(_cap_parts(c, vr))
+	_prep_faces = _collision_faces()
+
+
+## O que prepare_build deixou pronto (as malhas, os olheiros e o que ela marca
+## em cada câmara), para gravar num arquivo: só valores, nenhum objeto.
+func get_prepared() -> Dictionary:
+	var mound: Array = []
+	for b in _prep_mound:
+		mound.append(b.get_state())
+	var caps: Array = []
+	for p in _prep_caps:
+		caps.append([p[0].get_state(), p[1]])
+	var marks: Array = []
+	for c in chambers:
+		marks.append([c.pit_state, c.tunnels, c.cap_r, c.cap_bump, c.cap_hole])
+	return {"monte": mound, "tampas": caps, "chao": _prep_faces, "olheiros": _olheiros,
+		"camaras": marks}
+
+
+## Volta o que get_prepared guardou, no lugar de prepare_build.
+func set_prepared(d: Dictionary) -> void:
+	_prep_mound = []
+	for s in d["monte"]:
+		var b := MeshBuilder.new()
+		b.set_state(s)
+		_prep_mound.append(b)
+	_prep_caps = []
+	for p in d["tampas"]:
+		var b := MeshBuilder.new()
+		b.set_state(p[0])
+		_prep_caps.append([b, p[1]])
+	_prep_faces = d["chao"]
+	_olheiros.assign(d["olheiros"])
+	for i in chambers.size():
+		var c := chambers[i]
+		var m: Array = d["camaras"][i]
+		c.pit_state = m[0]
+		var tunnels: Array[Vector3] = []
+		tunnels.assign(m[1])
+		c.tunnels = tunnels
+		c.cap_r = m[2]
+		c.cap_bump = m[3]
+		c.cap_hole = m[4]
+
+
+## O que entra nas contas de prepare_build e muda de um mapa para outro (o
+## formigueiro, as câmaras e o chão em volta): se mudar, o arquivo pronto não
+## serve mais (veja PesoMounds).
+func prepare_inputs() -> Array:
+	var marks: Array = []
+	for c in chambers:
+		marks.append([c.local, c.pos2, c.radius, c.size_class, c.royal, c.satellite, c.axis,
+			c.half_len, c.opened, c.pit_radius])
+	var floor_h: Array = []
+	for i in 5:
+		for j in 5:
+			floor_h.append(_surf(Vector2(i - 2, j - 2) * radius * 0.5))
+	return [index, center2, radius, height, position, big, medium, used_ai_model, trail_dirs,
+		hole_distance, _lobes, _noise.seed, marks, floor_h]
+
+
+## Fim da montagem: as malhas e os nós, na ordem de sempre.
+func finish_build(rng: RandomNumberGenerator) -> void:
+	if not used_ai_model:
+		_mound = _procedural_node(_prep_mound)
+	add_child(_mound)
+	for i in chambers.size():
+		var c := chambers[i]
+		if c.royal:
+			c.pit = Node3D.new()
+			c.pit.visible = false
+			add_child(c.pit)
+		c.cap = _cap_node(c, _prep_caps[i])
 		add_child(c.cap)
-	_collision = _build_collision()
+	_collision = _collision_body(_prep_faces)
 	add_child(_collision)
+	_prep_mound = []
+	_prep_caps = []
+	_prep_faces = PackedVector3Array()
 	_skip_old_draws(rng)
 
 
@@ -350,6 +462,11 @@ func _skip_old_draws(rng: RandomNumberGenerator) -> void:
 
 ## Chão do monte: uma malha que segue a forma do domo, para dar para subir nele.
 func _build_collision() -> StaticBody3D:
+	return _collision_body(_collision_faces())
+
+
+## Os triângulos do chão do monte (as contas: veja _collision_body).
+func _collision_faces() -> PackedVector3Array:
 	var rings := 20
 	var segs := 48
 	var outer := radius * 1.04
@@ -377,6 +494,10 @@ func _build_collision() -> StaticBody3D:
 				faces.append(ring[j1])
 				faces.append(ring[j])
 		prev = ring
+	return faces
+
+
+func _collision_body(faces: PackedVector3Array) -> StaticBody3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
@@ -517,7 +638,7 @@ func open_chamber(ci: int, instant: bool = false) -> void:
 	if c.royal:
 		_dig_out(c, instant)
 		return
-	c.pit.visible = true
+	_pit_of(c).visible = true
 	if not c.satellite and not used_ai_model:
 		# O monte ganha o buraco (por baixo da panela) e o chão acompanha.
 		(_mound as MeshInstance3D).mesh = MeshBuilder.with_lods(_mound_surface())
@@ -542,7 +663,8 @@ func _dig_out(royal: Chamber, instant: bool) -> void:
 			continue
 		c.opened = true
 		c.cap.visible = false
-		c.pit.visible = false
+		if c.pit:
+			c.pit.visible = false
 	royal.cap.visible = false
 	royal.pit.queue_free()
 	royal.pit = _build_crater()
@@ -627,13 +749,27 @@ func _layer_hue(depth: float, wobble: float) -> Color:
 	return h.lerp(LAYER_YELLOW, smoothstep(0.17, 0.25, z))
 
 
+## O buraco da câmara, montado na primeira vez que é pedido. Sai igual ao que
+## era montado junto com o monte: o gerador volta para onde estava naquela
+## hora, e o chão é o do começo do jogo (sem as câmaras que já abriram).
+func _pit_of(c: Chamber) -> Node3D:
+	if c.pit == null:
+		var r := RandomNumberGenerator.new()
+		r.state = c.pit_state
+		_pit_building = true
+		c.pit = _build_pit(c, r, _mats)
+		_pit_building = false
+		c.pit.visible = false
+		add_child(c.pit)
+	return c.pit
+
+
 ## Câmara aberta. Rasa: panela pouco funda, um ou dois túneis no chão, um
 ## tufo de fungo e pouca terra em volta. Funda: parede quase em pé com as
 ## camadas de terra, túneis na parede, o jardim de fungo grande e torrões
-## grandes em volta.
-func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
-	var pivot := Node3D.new()
-	pivot.name = "Pit"
+## grandes em volta. Com `dry`, só gasta os números do gerador (e marca os
+## túneis), sem montar nada: é o que a montagem do monte faz (veja _pit_of).
+func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats, dry := false) -> Node3D:
 	var dims := _pit_dims(c)
 	var deep := dims.x > 0.2
 	var rings := 22 if deep else 16
@@ -656,58 +792,56 @@ func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 		tunnels.append(Vector3(p.x, p.y, rng.randf_range(0.08, 0.1) if deep else rng.randf_range(0.075, 0.09)))
 	c.tunnels = tunnels
 	var b := MeshBuilder.new()
-	for i in rings + 1:
-		var t := t_out * pow(float(i) / rings, 0.9)
-		for j in (1 if i == 0 else segs):
-			var a := TAU * j / segs
-			var lp := c.local + Vector2(cos(a), sin(a)) * t * c.radius
-			var off := _pit_offset(c, lp)
-			var tn := _pit_t(c, lp)
-			var floor_k := 1.0 - smoothstep(dims.z, 1.0, tn)
-			var y := _surf(lp) + off + fn.get_noise_2d(lp.x * 4.0, lp.y * 4.0) * 0.015 * floor_k
-			var depth := maxf(-off, 0.0)
-			var lum: float
-			var hue: Color
-			if deep:
-				lum = lerpf(0.3, 0.12, clampf(depth / dims.x, 0.0, 1.0))
-				hue = _layer_hue(depth, fn.get_noise_2d(lp.x * 6.0 + 11.0, lp.y * 6.0) * 0.03)
-			else:
-				lum = lerpf(0.32, 0.2, floor_k)
-				hue = LAYER_TOP.lerp(LAYER_RED, floor_k * 0.6)
-			var dark := 0.0
-			for tu in tunnels:
-				var dt := lp.distance_to(Vector2(tu.x, tu.y))
-				dark = maxf(dark, 1.0 - smoothstep(tu.z * 0.55, tu.z * 1.05, dt))
-				y -= 0.06 * (1.0 - smoothstep(0.0, tu.z, dt))
-			lum = lerpf(lum, 0.03, dark)
-			var col := _dug(lum, hue.lerp(Color.WHITE, dark))
-			# A terra tirada em volta é terra fofa (a mesma do monte), mais clara.
-			b.color = col.lerp(Color(0.97, 0.94, 0.88), smoothstep(0.96, 1.1, tn))
-			y += 0.004 + 0.01 * (1.0 - smoothstep(1.3, t_out, t))
-			b.add_vertex(Vector3(lp.x, y, lp.y), Vector3.UP)
-	for j in segs:
-		b.add_tri(0, 1 + (j + 1) % segs, 1 + j)
-	for i in range(1, rings):
-		var r0 := 1 + (i - 1) * segs
-		var r1 := 1 + i * segs
+	if not dry:
+		for i in rings + 1:
+			var t := t_out * pow(float(i) / rings, 0.9)
+			for j in (1 if i == 0 else segs):
+				var a := TAU * j / segs
+				var lp := c.local + Vector2(cos(a), sin(a)) * t * c.radius
+				var off := _pit_offset(c, lp)
+				var tn := _pit_t(c, lp)
+				var floor_k := 1.0 - smoothstep(dims.z, 1.0, tn)
+				var y := _surf(lp) + off + fn.get_noise_2d(lp.x * 4.0, lp.y * 4.0) * 0.015 * floor_k
+				var depth := maxf(-off, 0.0)
+				var lum: float
+				var hue: Color
+				if deep:
+					lum = lerpf(0.3, 0.12, clampf(depth / dims.x, 0.0, 1.0))
+					hue = _layer_hue(depth, fn.get_noise_2d(lp.x * 6.0 + 11.0, lp.y * 6.0) * 0.03)
+				else:
+					lum = lerpf(0.32, 0.2, floor_k)
+					hue = LAYER_TOP.lerp(LAYER_RED, floor_k * 0.6)
+				var dark := 0.0
+				for tu in tunnels:
+					var dt := lp.distance_to(Vector2(tu.x, tu.y))
+					dark = maxf(dark, 1.0 - smoothstep(tu.z * 0.55, tu.z * 1.05, dt))
+					y -= 0.06 * (1.0 - smoothstep(0.0, tu.z, dt))
+				lum = lerpf(lum, 0.03, dark)
+				var col := _dug(lum, hue.lerp(Color.WHITE, dark))
+				# A terra tirada em volta é terra fofa (a mesma do monte), mais clara.
+				b.color = col.lerp(Color(0.97, 0.94, 0.88), smoothstep(0.96, 1.1, tn))
+				y += 0.004 + 0.01 * (1.0 - smoothstep(1.3, t_out, t))
+				b.add_vertex(Vector3(lp.x, y, lp.y), Vector3.UP)
 		for j in segs:
-			var j1 := (j + 1) % segs
-			b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
-	b.recompute_normals()
+			b.add_tri(0, 1 + (j + 1) % segs, 1 + j)
+		for i in range(1, rings):
+			var r0 := 1 + (i - 1) * segs
+			var r1 := 1 + i * segs
+			for j in segs:
+				var j1 := (j + 1) % segs
+				b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
+		b.recompute_normals()
 	# Torrões da terra tirada, espalhados em volta.
 	var nclods := 26 if deep else (22 if c.satellite else 14)
 	for _k in nclods:
 		var a := rng.randf() * TAU
 		var lp := c.local + Vector2(cos(a), sin(a)) * rng.randf_range(1.0, 1.4) * c.radius
 		var s := rng.randf_range(0.022, 0.05) if deep else rng.randf_range(0.012, 0.03)
-		var y := _surf(lp) + _pit_offset(c, lp) + 0.012 + s * 0.2
 		b.color = Color(0.86, 0.83, 0.78).lerp(Color(1.0, 0.97, 0.9), rng.randf())
+		if dry:
+			continue
+		var y := _surf(lp) + _pit_offset(c, lp) + 0.012 + s * 0.2
 		b.add_blob(Vector3(lp.x, y, lp.y), Vector3(s, s * 0.7, s), fn, 0.3, 1)
-	var mi := MeshInstance3D.new()
-	mi.name = "Panela"
-	mi.mesh = b.commit(null, mats.nest_soil)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pivot.add_child(mi)
 
 	# Jardim de fungo: esponja clara com pedacinhos de folha.
 	var fb := MeshBuilder.new()
@@ -718,7 +852,16 @@ func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 		var tt := rng.randf_range(0.5, 0.66) if deep else rng.randf_range(0.3, 0.5)
 		var cp := c.local + Vector2(cos(a), sin(a)) * tt * c.radius
 		var size := rng.randf_range(0.1, 0.14) if deep else rng.randf_range(0.06, 0.085)
-		_add_fungus(fb, rng, fn, cp, size, func(p: Vector2) -> float: return _surf(p) + _pit_offset(c, p) + 0.01)
+		_add_fungus(fb, rng, fn, cp, size, func(p: Vector2) -> float: return _surf(p) + _pit_offset(c, p) + 0.01, dry)
+	if dry:
+		return null
+	var pivot := Node3D.new()
+	pivot.name = "Pit"
+	var mi := MeshInstance3D.new()
+	mi.name = "Panela"
+	mi.mesh = b.commit(null, mats.nest_soil)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.add_child(mi)
 	var fungus := MeshInstance3D.new()
 	fungus.name = "Fungo"
 	fungus.mesh = fb.commit(null, mats.nest_fungus)
@@ -729,14 +872,16 @@ func _build_pit(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 
 ## Um tufo do jardim de fungo das saúvas em `cp` (do tamanho `size`): bolotas
 ## de esponja grudadas, com pedacinhos de folha cortada por cima. `floor_at`
-## dá a altura do chão em cada ponto.
+## dá a altura do chão em cada ponto. Com `dry`, só gasta os números do gerador.
 func _add_fungus(fb: MeshBuilder, rng: RandomNumberGenerator, fn: FastNoiseLite, cp: Vector2,
-		size: float, floor_at: Callable) -> void:
+		size: float, floor_at: Callable, dry := false) -> void:
 	for _k in rng.randi_range(3, 5):
 		var p := cp + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * size * 0.55
 		var r := size * rng.randf_range(0.45, 0.7)
-		var y: float = floor_at.call(p)
 		fb.color = Color(0.62, 0.59, 0.5).lerp(Color(0.52, 0.49, 0.4), rng.randf()) * rng.randf_range(0.92, 1.04)
+		if dry:
+			continue
+		var y: float = floor_at.call(p)
 		fb.add_blob(Vector3(p.x, y + r * 0.25, p.y), Vector3(r, r * 0.7, r), fn, 0.35, 2, 2.0, Basis.IDENTITY, -r * 0.2)
 	var leaf_cols: Array[Color] = [Color(0.45, 0.55, 0.25), Color(0.7, 0.66, 0.32), Color(0.48, 0.36, 0.22)]
 	for _k in rng.randi_range(4, 7):
@@ -747,6 +892,8 @@ func _add_fungus(fb: MeshBuilder, rng: RandomNumberGenerator, fn: FastNoiseLite,
 		var dx := Vector3(cos(rot), 0, sin(rot)) * s
 		var dz := Vector3(-sin(rot), 0.25, cos(rot)) * s * 0.6
 		fb.color = leaf_cols[rng.randi() % leaf_cols.size()]
+		if dry:
+			continue
 		var ctr := Vector3(p.x, y, p.y)
 		var i0 := fb.add_vertex(ctr - dx - dz, Vector3.UP)
 		var i1 := fb.add_vertex(ctr + dx - dz, Vector3.UP)
@@ -755,13 +902,12 @@ func _add_fungus(fb: MeshBuilder, rng: RandomNumberGenerator, fn: FastNoiseLite,
 		fb.add_quad(i0, i3, i2, i1)
 
 
-func _build_cap(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
+## As contas da tampa da câmara: a malha e a altura da base dela (os nós saem
+## em _cap_node).
+func _cap_parts(c: Chamber, rng: RandomNumberGenerator) -> Array:
 	# Tampa de terra fofa que acompanha a inclinação do monte (nada flutuando).
 	# Quanto mais funda a câmara, mais alto o morrinho de terra por cima.
-	var pivot := Node3D.new()
-	pivot.name = "Cap"
 	var base_y := _surf(c.local)
-	pivot.position = Vector3(c.local.x, base_y, c.local.y)
 	var b := MeshBuilder.new()
 	var n := FastNoiseLite.new()
 	n.seed = rng.randi()
@@ -816,8 +962,16 @@ func _build_cap(c: Chamber, rng: RandomNumberGenerator, mats) -> Node3D:
 			+ n.get_noise_2d(off.x * 9.0, off.y * 9.0) * 0.02 * (1.0 - t)
 	_add_olheiro(b, hr, n, Vector3(0.0, 0.0, c.cap_hole), cap_y, CAP_HOLE_RIM, CAP_HOLE_SPREAD,
 		tint)
+	return [b, base_y]
+
+
+func _cap_node(c: Chamber, parts: Array) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "Cap"
+	pivot.position = Vector3(c.local.x, parts[1], c.local.y)
+	var b: MeshBuilder = parts[0]
 	var mi := MeshInstance3D.new()
-	mi.mesh = b.commit(null, mats.nest_cap)
+	mi.mesh = b.commit(null, _mats.nest_cap)
 	# A tampa fica rente ao monte: a sombra dela quase não aparece.
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pivot.add_child(mi)
@@ -879,7 +1033,12 @@ func chamber_holes(ci: int) -> Array[Vector4]:
 
 
 ## Altura do chão neste ponto, medida a partir da base do formigueiro.
+## Enquanto um buraco é montado (veja _pit_of), é o chão do começo do jogo.
 func _surf(local: Vector2) -> float:
+	if _pit_building:
+		if start_ground.is_valid():
+			return float(start_ground.call(center2.x + local.x, center2.y + local.y)) - position.y
+		return start_height(center2.x + local.x, center2.y + local.y)
 	if ground.is_valid():
 		return float(ground.call(center2.x + local.x, center2.y + local.y)) - position.y
 	return dome_height(center2.x + local.x, center2.y + local.y)
@@ -1026,6 +1185,11 @@ func _plan_olheiros(rng: RandomNumberGenerator) -> void:
 
 ## Malha do chão do monte (com o buraco das câmaras abertas por baixo das panelas).
 func _mound_surface() -> ArrayMesh:
+	return _mound_builder().commit(null, _mats.nest_soil)
+
+
+## As contas da malha do chão do monte (veja _mound_surface).
+func _mound_builder() -> MeshBuilder:
 	var b := MeshBuilder.new()
 	var rings := 34
 	var segs := 80
@@ -1049,14 +1213,14 @@ func _mound_surface() -> ArrayMesh:
 			var j1 := (j + 1) % segs
 			b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
 	b.recompute_normals()
-	return b.commit(null, _mats.nest_soil)
+	return b
 
 
-func _build_procedural(rng: RandomNumberGenerator, mats) -> MeshInstance3D:
+## As contas do monte feito aqui (sem modelo pronto): as malhas do chão do
+## monte, dos olheiros e dos torrões (os nós saem em _procedural_node).
+func _procedural_parts(rng: RandomNumberGenerator) -> Array:
 	_plan_olheiros(rng)
-	var mi := MeshInstance3D.new()
-	mi.name = "MonteProcedural"
-	mi.mesh = MeshBuilder.with_lods(_mound_surface())
+	var surface := _mound_builder()
 	# Olheiros: vulcõezinhos de terra fofa com o buraco escuro no meio.
 	var ob := MeshBuilder.new()
 	var on := FastNoiseLite.new()
@@ -1064,14 +1228,7 @@ func _build_procedural(rng: RandomNumberGenerator, mats) -> MeshInstance3D:
 	on.frequency = 2.0
 	for o in _olheiros:
 		_add_olheiro(ob, rng, on, o)
-	var holes_mi := MeshInstance3D.new()
-	holes_mi.name = "Olheiros"
-	holes_mi.mesh = ob.commit(null, mats.nest_soil)
-	holes_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holes_mi.visibility_range_end = 60.0
-	mi.add_child(holes_mi)
-	# Torrões e folhinhas numa malha à parte: sem sombra (são de 1 a 4 cm) e
-	# somem de longe (a 35 m um torrão tem menos de 2 pixels).
+	# Torrões e folhinhas numa malha à parte (veja _procedural_node).
 	var b := MeshBuilder.new()
 	var crumb_noise := FastNoiseLite.new()
 	crumb_noise.frequency = 2.0
@@ -1100,9 +1257,27 @@ func _build_procedural(rng: RandomNumberGenerator, mats) -> MeshInstance3D:
 			var i2 := b.add_vertex(c + dx + dz, Vector3.UP)
 			var i3 := b.add_vertex(c - dx + dz, Vector3.UP)
 			b.add_quad(i0, i3, i2, i1)
+	return [surface, ob, b]
+
+
+func _procedural_node(parts: Array) -> MeshInstance3D:
+	var surface: MeshBuilder = parts[0]
+	var ob: MeshBuilder = parts[1]
+	var b: MeshBuilder = parts[2]
+	var mi := MeshInstance3D.new()
+	mi.name = "MonteProcedural"
+	mi.mesh = MeshBuilder.with_lods(surface.commit(null, _mats.nest_soil))
+	var holes_mi := MeshInstance3D.new()
+	holes_mi.name = "Olheiros"
+	holes_mi.mesh = ob.commit(null, _mats.nest_soil)
+	holes_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holes_mi.visibility_range_end = 60.0
+	mi.add_child(holes_mi)
+	# Torrões e folhinhas numa malha à parte: sem sombra (são de 1 a 4 cm) e
+	# somem de longe (a 35 m um torrão tem menos de 2 pixels).
 	var crumbs := MeshInstance3D.new()
 	crumbs.name = "Torroes"
-	crumbs.mesh = b.commit(null, mats.nest_soil)
+	crumbs.mesh = b.commit(null, _mats.nest_soil)
 	crumbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crumbs.visibility_range_end = 35.0
 	mi.add_child(crumbs)
@@ -1124,6 +1299,7 @@ func _add_olheiro(b: MeshBuilder, rng: RandomNumberGenerator, n: FastNoiseLite, 
 	var rim_h := rh * rim_k
 	var fl := floor_at if floor_at.is_valid() else _surface_h
 	var start := b.vertex_count()
+	var first := b.indices.size()
 	b.color = Color(0.03, 0.03, 0.03)
 	b.add_vertex(Vector3(c2.x, float(fl.call(c2)) + 0.006, c2.y), Vector3.UP)
 	for i in range(1, rings + 1):
@@ -1146,7 +1322,7 @@ func _add_olheiro(b: MeshBuilder, rng: RandomNumberGenerator, n: FastNoiseLite, 
 		for j in segs:
 			var j1 := (j + 1) % segs
 			b.add_quad(r0 + j, r0 + j1, r1 + j1, r1 + j)
-	b.recompute_normals(start)
+	b.recompute_normals(start, first)
 	for _k in rng.randi_range(8, 14):
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(1.4, 3.4) * minf(spread / 4.5, 1.0)

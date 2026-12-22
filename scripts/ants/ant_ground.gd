@@ -15,10 +15,11 @@ extends RefCounted
 ## Uma textura cobre a clareira; a placa de vídeo (ant_field.gdshaderinc) e
 ## o jogo (sample, climb) leem a mesma coisa.
 
-## Lado do quadrado coberto (m, centrado na origem) e texels por lado.
-const SIZE := 64.0
-const RES := 512
-const CELL := SIZE / RES
+## Lado do quadrado coberto (m, centrado na origem) e texels por lado: vêm da
+## área (AreaConfig.ground_size e ground_res), em build.
+var size: float
+var res: int
+var cell: float
 ## Folga em volta do que as formigas contornam (m).
 const AROUND := 0.6
 ## Até este raio as formigas contornam; maior que isso (lagoas) nem chegam perto.
@@ -48,10 +49,13 @@ var _world
 
 
 func build(world) -> void:
-	_data.resize(RES * RES * 4)
+	size = world.area.ground_size
+	res = world.area.ground_res
+	cell = size / res
+	_data.resize(res * res * 4)
 	_data.fill(0.0)
 	var top := PackedFloat32Array()
-	top.resize(RES * RES)
+	top.resize(res * res)
 	top.fill(-INF)
 	var veg = world.vegetation
 	for rock in veg.rocks:
@@ -61,21 +65,21 @@ func build(world) -> void:
 			_raster_tube(log_node, top)
 		else:
 			_raster_mesh(log_node, top)
-	for k in RES * RES:
+	for k in res * res:
 		if top[k] == -INF:
 			continue
-		var p := _texel_pos(k % RES, k / RES)
+		var p := _texel_pos(k % res, k / res)
 		_data[k * 4 + 2] = maxf(top[k] - world.ground_height(p.x, p.y), 0.0)
-	_h.resize(RES * RES)
-	for k in RES * RES:
+	_h.resize(res * res)
+	for k in res * res:
 		_h[k] = _data[k * 4 + 2]
 	for b in veg.blockers:
 		if b.z <= MAX_BLOCK:
 			_add_block(Vector2(b.x, b.y), b.z)
-	_img = Image.create(RES, RES, false, Image.FORMAT_RGBAH)
-	for y in RES:
-		for x in RES:
-			var k := (y * RES + x) * 4
+	_img = Image.create(res, res, false, Image.FORMAT_RGBAH)
+	for y in res:
+		for x in res:
+			var k := (y * res + x) * 4
 			_img.set_pixel(x, y, Color(_data[k], _data[k + 1], _data[k + 2], _data[k + 3]))
 	texture = ImageTexture.create_from_image(_img)
 	_world = world
@@ -122,15 +126,15 @@ func _fit_disk(world, himg: Image, hsize: float, c: Vector2, r: float, cap_nest 
 			var f: float = world.ground_height(p.x, p.y) - coarse
 			if cap_nest != null:
 				f += cap_nest.cap_lift(ci, p)
-			var k := z * RES + x
+			var k := z * res + x
 			_img.set_pixel(x, z, Color(_data[k * 4], _data[k * 4 + 1], _data[k * 4 + 2] + f, _data[k * 4 + 3]))
 
 
 ## (desvio x, desvio z, altura acima do chão, escondida 0..1) num ponto do chão.
 func sample(p: Vector2) -> Vector4:
-	var fx := (p.x + SIZE * 0.5) / CELL - 0.5
-	var fz := (p.y + SIZE * 0.5) / CELL - 0.5
-	if fx < 0.0 or fz < 0.0 or fx >= RES - 1 or fz >= RES - 1:
+	var fx := (p.x + size * 0.5) / cell - 0.5
+	var fz := (p.y + size * 0.5) / cell - 0.5
+	if fx < 0.0 or fz < 0.0 or fx >= res - 1 or fz >= res - 1:
 		return Vector4.ZERO
 	var x := int(fx)
 	var z := int(fz)
@@ -154,17 +158,17 @@ func warp(p: Vector2) -> Vector2:
 
 ## Altura de cima das pedras e troncos acima do chão.
 func extra_height(p: Vector2) -> float:
-	var fx := (p.x + SIZE * 0.5) / CELL - 0.5
-	var fz := (p.y + SIZE * 0.5) / CELL - 0.5
-	if fx < 0.0 or fz < 0.0 or fx >= RES - 1 or fz >= RES - 1:
+	var fx := (p.x + size * 0.5) / cell - 0.5
+	var fz := (p.y + size * 0.5) / cell - 0.5
+	if fx < 0.0 or fz < 0.0 or fx >= res - 1 or fz >= res - 1:
 		return 0.0
 	var x := int(fx)
 	var z := int(fz)
-	var k := z * RES + x
+	var k := z * res + x
 	var a := _h[k]
 	var b := _h[k + 1]
-	var c := _h[k + RES]
-	var d := _h[k + RES + 1]
+	var c := _h[k + res]
+	var d := _h[k + res + 1]
 	if a == 0.0 and b == 0.0 and c == 0.0 and d == 0.0:
 		return 0.0
 	var tx := fx - x
@@ -173,17 +177,17 @@ func extra_height(p: Vector2) -> float:
 
 
 func _at(x: int, z: int) -> Vector4:
-	var k := (z * RES + x) * 4
+	var k := (z * res + x) * 4
 	return Vector4(_data[k], _data[k + 1], _data[k + 2], _data[k + 3])
 
 
 func _texel_pos(x: int, z: int) -> Vector2:
-	return Vector2((x + 0.5) * CELL - SIZE * 0.5, (z + 0.5) * CELL - SIZE * 0.5)
+	return Vector2((x + 0.5) * cell - size * 0.5, (z + 0.5) * cell - size * 0.5)
 
 
 func _texel_range(lo: float, hi: float) -> Vector2i:
-	return Vector2i(clampi(int(floor((lo + SIZE * 0.5) / CELL - 0.5)), 0, RES - 1),
-		clampi(int(ceil((hi + SIZE * 0.5) / CELL - 0.5)), 0, RES - 1))
+	return Vector2i(clampi(int(floor((lo + size * 0.5) / cell - 0.5)), 0, res - 1),
+		clampi(int(ceil((hi + size * 0.5) / cell - 0.5)), 0, res - 1))
 
 
 static func _world_xf(node: Node3D) -> Transform3D:
@@ -223,7 +227,7 @@ func _raster_mesh(node: Node3D, top: PackedFloat32Array) -> void:
 					if w1 < -0.001 or w2 < -0.001 or w3 < -0.001:
 						continue
 					var y := a.y * w1 + b.y * w2 + c.y * w3
-					var k := z * RES + x
+					var k := z * res + x
 					if y > top[k]:
 						top[k] = y
 
@@ -260,7 +264,7 @@ func _raster_tube(node: Node3D, top: PackedFloat32Array) -> void:
 				if d >= r:
 					continue
 				var y := lerpf(w[s].y, w[s + 1].y, t) + sqrt(r * r - d * d)
-				var k := z * RES + x
+				var k := z * res + x
 				if y > top[k]:
 					top[k] = y
 
@@ -273,7 +277,7 @@ func _add_block(c: Vector2, r: float) -> void:
 	var rz := _texel_range(c.y - outer, c.y + outer)
 	for z in range(rz.x, rz.y + 1):
 		for x in range(rx.x, rx.y + 1):
-			var k := (z * RES + x) * 4
+			var k := (z * res + x) * 4
 			var p := _texel_pos(x, z) + Vector2(_data[k], _data[k + 1])
 			var off := p - c
 			var d := off.length()
@@ -288,10 +292,10 @@ func _add_block(c: Vector2, r: float) -> void:
 
 
 func _build_trunks(trees: Array) -> void:
-	_trunk_idx.resize(RES * RES)
+	_trunk_idx.resize(res * res)
 	_trunk_idx.fill(-1)
 	var zone := PackedFloat32Array()
-	zone.resize(RES * RES * 4)
+	zone.resize(res * res * 4)
 	zone.fill(0.0)
 	for tree in trees:
 		var local: PackedVector3Array = tree.get_meta("trunk_pts", PackedVector3Array())
@@ -316,7 +320,7 @@ func _build_trunks(trees: Array) -> void:
 				break
 		var idx := _trunks.size()
 		_trunks.append({"c": c, "r": rr[0], "pts": pts, "radii": rr, "fmax": fmax})
-		var reach: float = rr[0] + CLIMB_OUT + 2.0 * CELL
+		var reach: float = rr[0] + CLIMB_OUT + 2.0 * cell
 		var rx := _texel_range(c.x - reach, c.x + reach)
 		var rz := _texel_range(c.y - reach, c.y + reach)
 		for z in range(rz.x, rz.y + 1):
@@ -324,16 +328,16 @@ func _build_trunks(trees: Array) -> void:
 				var p := _texel_pos(x, z)
 				if p.distance_to(c) > reach:
 					continue
-				var k := z * RES + x
+				var k := z * res + x
 				_trunk_idx[k] = idx
 				zone[k * 4] = c.x - p.x
 				zone[k * 4 + 1] = c.y - p.y
 				zone[k * 4 + 2] = float(idx)
 				zone[k * 4 + 3] = 1.0
-	var img := Image.create(RES, RES, false, Image.FORMAT_RGBAF)
-	for y in RES:
-		for x in RES:
-			var k := (y * RES + x) * 4
+	var img := Image.create(res, res, false, Image.FORMAT_RGBAF)
+	for y in res:
+		for x in res:
+			var k := (y * res + x) * 4
 			if zone[k + 3] > 0.0:
 				img.set_pixel(x, y, Color(zone[k], zone[k + 1], zone[k + 2], zone[k + 3]))
 	trunk_texture = ImageTexture.create_from_image(img)
@@ -351,11 +355,11 @@ func _build_trunks(trees: Array) -> void:
 ## chegando, ou no tronco, subindo); Vector4(.., 2) escondida (atravessando o
 ## meio, lá em cima); Vector4(.., 0) longe de troncos.
 func climb(raw: Vector2) -> Vector4:
-	var x := int((raw.x + SIZE * 0.5) / CELL)
-	var z := int((raw.y + SIZE * 0.5) / CELL)
-	if x < 0 or z < 0 or x >= RES or z >= RES:
+	var x := int((raw.x + size * 0.5) / cell)
+	var z := int((raw.y + size * 0.5) / cell)
+	if x < 0 or z < 0 or x >= res or z >= res:
 		return Vector4.ZERO
-	var idx := _trunk_idx[z * RES + x]
+	var idx := _trunk_idx[z * res + x]
 	if idx < 0:
 		return Vector4.ZERO
 	var t: Dictionary = _trunks[idx]

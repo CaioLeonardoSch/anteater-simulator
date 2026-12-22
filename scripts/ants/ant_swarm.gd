@@ -35,10 +35,21 @@ const SHADOW_LAYERS := [0, 1, LAYER_QUEEN, LAYER_TANAJURA]
 const TANAJURA_NEAR := 9.5
 ## Formigas a menos disto acompanham a inclinação do chão.
 const TILT_DIST := 30.0
+## A inclinação de cada formiga fica guardada e só é medida de novo quando ela
+## anda mais que isto (m), troca de câmara ou o chão muda (uma câmara abriu).
+## Em 2 cm a inclinação quase não muda (a conta já mede o chão a 25 cm para
+## cada lado), e medir a cada quadro custava uns 4 ms com centenas de
+## moradoras à vista.
+const TILT_MOVE := 0.02
 ## Moradoras de câmaras longe do tamanduá: simuladas 1 vez a cada 4 passos
 ## e não desenhadas muito longe (estão dentro do buraco, nem dá para ver).
 const CHAMBER_SIM_LOD_DIST := 20.0
 const CHAMBER_DRAW_DIST := 48.0
+## Tanajuras nas trilhas mais longe que isto (no chão, m) do tamanduá e da
+## câmera: nem são desenhadas (DRAW_DIST), então andam só 1 vez a cada
+## TRAIL_SIM_EVERY passos, de uma vez. Na clareira nenhuma trilha fica tão longe.
+const TRAIL_SIM_FAR := DRAW_DIST + 5.0
+const TRAIL_SIM_EVERY := 8
 const STRIDE := 20
 ## De quantos em quantos passos as formigas de campo conferem se o tamanduá
 ## está perto.
@@ -75,12 +86,24 @@ const ENTER_CHANCE := 0.04
 const PEEK_ENTER_CHANCE := 0.12
 ## Só volta para dentro quem está a menos disto (m) da câmara aberta.
 const ENTER_NEAR := 2.5
+## Grade dos obstáculos: cada formiga solta só confere os perto dela, não os
+## do mapa todo (dá o mesmo resultado, na mesma ordem). Cada célula (m) lista
+## os obstáculos que chegam a menos de OB_MARGIN m dela.
+const OB_CELL := 4.0
+const OB_MARGIN := 1.0
 
 var world
 var colony
 var field: AntField
 var trails: Array = []
 var obstacles: Array[Vector3] = []
+## A grade (veja OB_CELL): células por lado, metade do lado (m), onde começa a
+## lista de cada célula em _ob_list e quantos obstáculos havia ao montar.
+var _ob_n := 0
+var _ob_half := 0.0
+var _ob_start := PackedInt32Array()
+var _ob_list := PackedInt32Array()
+var _ob_count := -1
 
 var alive := PackedByteArray()
 var kind := PackedByteArray()
@@ -122,6 +145,13 @@ var anchor := PackedVector3Array()
 ## (rad, > 0 = cabeça para cima).
 var hole_at := PackedVector4Array()
 var pitch := PackedFloat32Array()
+## A inclinação guardada (veja TILT_MOVE): onde foi medida (x, câmara, z), o
+## "para cima" do chão ali e a versão do chão (-1 = ainda não medida).
+var _tilt_at := PackedVector3Array()
+var _tilt_up := PackedVector3Array()
+var _tilt_ver := PackedInt32Array()
+## Muda a cada vez que o chão muda (veja ground_changed).
+var _ground_ver := 0
 var _free := PackedInt32Array()
 var alive_count := 0
 ## Uma depois da última vaga ocupada: as voltas pelo enxame param aqui (as
@@ -193,6 +223,7 @@ func setup(w, col) -> void:
 	obstacles = w.vegetation.blockers.duplicate()
 	for t in w.vegetation.trees:
 		obstacles.append(Vector3(t.position.x, t.position.z, w.vegetation.TRUNK))
+	_build_obstacle_grid()
 	for arr in [alive, kind, mode, carry]:
 		arr.resize(CAPACITY)
 		arr.fill(0)
@@ -209,6 +240,10 @@ func setup(w, col) -> void:
 	vel.resize(CAPACITY)
 	anchor.resize(CAPACITY)
 	hole_at.resize(CAPACITY)
+	_tilt_at.resize(CAPACITY)
+	_tilt_up.resize(CAPACITY)
+	_tilt_ver.resize(CAPACITY)
+	_tilt_ver.fill(-1)
 	_free.resize(CAPACITY)
 	for i in CAPACITY:
 		_free[i] = CAPACITY - 1 - i
@@ -274,6 +309,7 @@ func _take_slot() -> int:
 	highlight[i] = 0.0
 	shrink[i] = 1.0
 	pitch[i] = 0.0
+	_tilt_ver[i] = -1
 	carry[i] = 2 if randf() < AntField.hat_chance() else 0
 	vel[i] = Vector2.ZERO
 	home[i] = -1
@@ -538,6 +574,9 @@ func _physics_process(delta: float) -> void:
 	var lod_r2 := CHAMBER_SIM_LOD_DIST * CHAMBER_SIM_LOD_DIST
 	var frame := Engine.get_physics_frames()
 	var lod_tick := frame % 4
+	var far_r2 := TRAIL_SIM_FAR * TRAIL_SIM_FAR
+	var cam2 := Vector2(cam_pos.x, cam_pos.z)
+	var far_tick := frame % TRAIL_SIM_EVERY
 	# As de campo perto do tamanduá saem correndo.
 	if frame % FLEE_CHECK_EVERY == 0:
 		_found.clear()
@@ -567,6 +606,11 @@ func _physics_process(delta: float) -> void:
 						_update_chamber(i, delta * 4.0, tp2)
 				else:
 					_update_chamber(i, delta, tp2)
+				continue
+			elif m == Mode.TRAIL and d2 > far_r2 \
+					and Vector2(pos[i].x, pos[i].z).distance_squared_to(cam2) > far_r2:
+				if i % TRAIL_SIM_EVERY == far_tick:
+					_update_trail(i, delta * TRAIL_SIM_EVERY)
 				continue
 		match m:
 			Mode.TRAIL:
@@ -661,15 +705,9 @@ func _update_free(i: int, delta: float) -> void:
 	v = v.rotated(randf_range(-2.0, 2.0) * delta)
 	var p2 := Vector2(pos[i].x, pos[i].z) + v * delta
 	# Contorna arbustos, árvores, cupinzeiros e lagoas (pedras e troncos ela sobe).
-	for o in obstacles:
-		var dx := p2.x - o.x
-		var dz := p2.y - o.y
-		var rr := o.z + 0.1
-		var dd := dx * dx + dz * dz
-		if dd < rr * rr and dd > 0.000001:
-			var d := sqrt(dd)
-			p2 = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
-			v = v.slide(Vector2(dx, dz) / d)
+	var pv := _avoid(p2, v)
+	p2 = Vector2(pv.x, pv.y)
+	v = Vector2(pv.z, pv.w)
 	var limit: float = world.walk_limit(p2) - 0.3
 	if p2.length() > limit:
 		p2 = p2.normalized() * limit
@@ -874,6 +912,24 @@ func disperse(i: int, center: Vector2, instant: bool = false, radius: float = WA
 
 ## Empurra o ponto para fora de arbustos, árvores, cupinzeiros e lagoas.
 func _push_out(p2: Vector2) -> Vector2:
+	var c := _ob_cell(p2)
+	if c >= 0:
+		var box := _ob_box(c)
+		var q := p2
+		var inside := true
+		for k in range(_ob_start[c], _ob_start[c + 1]):
+			var o := obstacles[_ob_list[k]]
+			var off := q - Vector2(o.x, o.y)
+			var rr := o.z + 0.1
+			var dd := off.length_squared()
+			if dd < rr * rr and dd > 0.000001:
+				q = Vector2(o.x, o.y) + off / sqrt(dd) * rr
+				if not box.has_point(q):
+					inside = false
+					break
+		if inside:
+			return q
+	# Fora da grade, ou empurrada para longe da célula: confere todos.
 	for o in obstacles:
 		var off := p2 - Vector2(o.x, o.y)
 		var rr := o.z + 0.1
@@ -881,6 +937,98 @@ func _push_out(p2: Vector2) -> Vector2:
 		if dd < rr * rr and dd > 0.000001:
 			p2 = Vector2(o.x, o.y) + off / sqrt(dd) * rr
 	return p2
+
+
+## Desvia dos obstáculos (como _push_out) e faz a velocidade deslizar neles.
+## Devolve Vector4(x, z, velocidade x, velocidade z).
+func _avoid(p2: Vector2, v: Vector2) -> Vector4:
+	var c := _ob_cell(p2)
+	if c >= 0:
+		var box := _ob_box(c)
+		var q := p2
+		var w := v
+		var inside := true
+		for k in range(_ob_start[c], _ob_start[c + 1]):
+			var o := obstacles[_ob_list[k]]
+			var dx := q.x - o.x
+			var dz := q.y - o.y
+			var rr := o.z + 0.1
+			var dd := dx * dx + dz * dz
+			if dd < rr * rr and dd > 0.000001:
+				var d := sqrt(dd)
+				q = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
+				w = w.slide(Vector2(dx, dz) / d)
+				if not box.has_point(q):
+					inside = false
+					break
+		if inside:
+			return Vector4(q.x, q.y, w.x, w.y)
+	# Fora da grade, ou empurrada para longe da célula: confere todos.
+	for o in obstacles:
+		var dx := p2.x - o.x
+		var dz := p2.y - o.y
+		var rr := o.z + 0.1
+		var dd := dx * dx + dz * dz
+		if dd < rr * rr and dd > 0.000001:
+			var d := sqrt(dd)
+			p2 = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
+			v = v.slide(Vector2(dx, dz) / d)
+	return Vector4(p2.x, p2.y, v.x, v.y)
+
+
+## Monta a grade dos obstáculos (veja OB_CELL). Cada célula lista os
+## obstáculos na ordem de `obstacles`.
+func _build_obstacle_grid() -> void:
+	_ob_count = obstacles.size()
+	var extent := 0.0
+	for o in obstacles:
+		extent = maxf(extent, maxf(absf(o.x), absf(o.y)) + o.z + 0.1 + OB_MARGIN)
+	_ob_n = maxi(int(ceil(extent * 2.0 / OB_CELL)), 1)
+	_ob_half = _ob_n * OB_CELL * 0.5
+	var cells := _ob_n * _ob_n
+	# As células que cada obstáculo cobre (x0, z0, x1, z1) e quantos há em cada uma.
+	var spans := PackedInt32Array()
+	spans.resize(obstacles.size() * 4)
+	_ob_start.resize(cells + 1)
+	_ob_start.fill(0)
+	for k in obstacles.size():
+		var o := obstacles[k]
+		var r := o.z + 0.1 + OB_MARGIN
+		spans[k * 4] = clampi(int(floor((o.x - r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		spans[k * 4 + 1] = clampi(int(floor((o.y - r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		spans[k * 4 + 2] = clampi(int(floor((o.x + r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		spans[k * 4 + 3] = clampi(int(floor((o.y + r + _ob_half) / OB_CELL)), 0, _ob_n - 1)
+		for cz in range(spans[k * 4 + 1], spans[k * 4 + 3] + 1):
+			for cx in range(spans[k * 4], spans[k * 4 + 2] + 1):
+				_ob_start[cz * _ob_n + cx + 1] += 1
+	for c in cells:
+		_ob_start[c + 1] += _ob_start[c]
+	_ob_list.resize(_ob_start[cells])
+	var at := _ob_start.duplicate()
+	for k in obstacles.size():
+		for cz in range(spans[k * 4 + 1], spans[k * 4 + 3] + 1):
+			for cx in range(spans[k * 4], spans[k * 4 + 2] + 1):
+				var c := cz * _ob_n + cx
+				_ob_list[at[c]] = k
+				at[c] += 1
+
+
+## Célula da grade dos obstáculos em p2 (-1 = fora dela).
+func _ob_cell(p2: Vector2) -> int:
+	if _ob_count != obstacles.size():
+		_build_obstacle_grid()
+	var cx := int(floor((p2.x + _ob_half) / OB_CELL))
+	var cz := int(floor((p2.y + _ob_half) / OB_CELL))
+	if cx < 0 or cz < 0 or cx >= _ob_n or cz >= _ob_n:
+		return -1
+	return cz * _ob_n + cx
+
+
+## Onde a lista da célula c vale: a célula e mais meia margem em volta. Um
+## obstáculo que alcança um ponto daqui está na lista.
+func _ob_box(c: int) -> Rect2:
+	var lo := Vector2(c % _ob_n, c / _ob_n) * OB_CELL - Vector2.ONE * (_ob_half + OB_MARGIN * 0.5)
+	return Rect2(lo, Vector2.ONE * (OB_CELL + OB_MARGIN))
 
 
 ## Câmara recém-aberta: as moradoras saem correndo para longe do tamanduá.
@@ -1186,12 +1334,34 @@ func densest_point(around: Vector3, max_dist: float) -> Vector3:
 
 
 ## Chão inclinado embaixo da formiga: o "para cima" segue a normal do chão.
-## Com `i`, conta também a tampa fechada da câmara da formiga.
+## Com `i`, conta também a tampa fechada da câmara da formiga, e a inclinação
+## fica guardada (veja TILT_MOVE).
 func _ground_basis(p: Vector3, a: float, i: int = -1) -> Basis:
+	var up: Vector3
+	if i < 0:
+		up = _ground_up(p, -1)
+	else:
+		var code := _chamber_of(i)
+		var at := _tilt_at[i]
+		var dx := p.x - at.x
+		var dz := p.z - at.z
+		if _tilt_ver[i] == _ground_ver and at.y == code and dx * dx + dz * dz < TILT_MOVE * TILT_MOVE:
+			up = _tilt_up[i]
+		else:
+			up = _ground_up(p, code)
+			_tilt_at[i] = Vector3(p.x, code, p.z)
+			_tilt_up[i] = up
+			_tilt_ver[i] = _ground_ver
+	var fwd := Vector3(-sin(a), 0.0, -cos(a))
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	return Basis(fwd.cross(up), up, -fwd)
+
+
+## O "para cima" do chão em `p`, com a tampa fechada da câmara `code` (-1 = nenhuma).
+func _ground_up(p: Vector3, code: int) -> Vector3:
 	var e := 0.25
 	var hx: float = (_surface(p.x + e, p.z) - _surface(p.x - e, p.z)) / (2.0 * e)
 	var hz: float = (_surface(p.x, p.z + e) - _surface(p.x, p.z - e)) / (2.0 * e)
-	var code := _chamber_of(i) if i >= 0 else -1
 	if code >= 0:
 		var n = world.nests[code / 16]
 		var ci := code % 16
@@ -1199,10 +1369,13 @@ func _ground_basis(p: Vector3, a: float, i: int = -1) -> Basis:
 		var ec := 0.04
 		hx += (n.cap_lift(ci, c2 + Vector2(ec, 0.0)) - n.cap_lift(ci, c2 - Vector2(ec, 0.0))) / (2.0 * ec)
 		hz += (n.cap_lift(ci, c2 + Vector2(0.0, ec)) - n.cap_lift(ci, c2 - Vector2(0.0, ec))) / (2.0 * ec)
-	var up := Vector3(-hx, 1.0, -hz).normalized()
-	var fwd := Vector3(-sin(a), 0.0, -cos(a))
-	fwd = (fwd - up * fwd.dot(up)).normalized()
-	return Basis(fwd.cross(up), up, -fwd)
+	return Vector3(-hx, 1.0, -hz).normalized()
+
+
+## O chão mudou (uma câmara abriu, um monte foi desmanchado): as inclinações
+## guardadas são medidas de novo.
+func ground_changed() -> void:
+	_ground_ver += 1
 
 
 ## Bater de asas da tanajura mais perto (até BUZZ_DIST metros), de vez em

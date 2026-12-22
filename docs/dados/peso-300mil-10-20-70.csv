@@ -1,0 +1,9 @@
+data;rotulo;lugar;preset;resolucao;escala_3d;antisserrilhado;fps_medio;fps_1pct;pior_quadro_ms;travadas;placa_ms;cpu_desenho_ms;processo_pior_ms;fisica_pior_ms;triangulos;chamadas;formigas_vivas;memoria_mb;video_mb;quadros
+2026-11-28 18:24:06;media;caverna;Média;3440x1440;1.00;MSAA 2x;38.1;4.5;280.2;15;7.41;4.14;17.60;10.42;8750560;6747;80765;549;1375;762
+2026-11-28 18:24:29;media;meio;Média;3440x1440;1.00;MSAA 2x;4.5;4.1;241.1;0;8.27;2.91;23.61;27.75;6190625;3719;80795;549;1375;90
+2026-11-28 18:24:52;media;beira;Média;3440x1440;1.00;MSAA 2x;40.1;26.8;42.3;0;8.39;3.41;19.37;10.76;7405934;5083;80770;550;1376;802
+2026-11-28 18:25:15;media;camara;Média;3440x1440;1.00;MSAA 2x;4.4;4.2;240.2;0;8.34;3.04;24.16;27.77;6440634;3956;80777;550;1376;89
+2026-11-28 18:26:31;dia-a-dia;caverna;Personalizada;2560x1440;1.00;MSAA 2x + SMAA;37.6;4.2;297.1;16;10.31;4.25;18.19;10.32;9970414;7553;80768;599;1454;752
+2026-11-28 18:26:54;dia-a-dia;meio;Personalizada;2560x1440;1.00;MSAA 2x + SMAA;4.5;4.2;239.7;0;9.85;3.14;23.54;27.53;6706790;3956;80796;599;1454;90
+2026-11-28 18:27:17;dia-a-dia;beira;Personalizada;2560x1440;1.00;MSAA 2x + SMAA;40.5;26.5;41.7;0;10.49;3.53;19.03;10.43;8255017;5542;80769;600;1454;811
+2026-11-28 18:27:41;dia-a-dia;camara;Personalizada;2560x1440;1.00;MSAA 2x + SMAA;4.5;4.2;236.8;0;9.79;3.37;23.98;27.65;7072716;4279;80777;600;1454;90

@@ -858,3 +858,6 @@ acertar a duração com testes.
 | 22/12/2026 | Ipês-marco da clareira | O sorteio não achava lugar e pulava os dois, sem avisar | Um amarelo ao sul e um roxo na beira da lagoa, em lugar fixo (`AreaConfig.landmark_trees`); o resto do mapa não mudou |
 | 22/12/2026 | Língua e pulo | A ida da língua levava 0,25 s no começo; o pulo só valia com o pé no chão | A ida leva no máximo 0,14 s, com o mesmo ritmo de lambidas. O pulo aceita o aperto 0,12 s antes do chão e 0,1 s depois da beirada; o pouso tem som e afunda de leve |
 | 22/12/2026 | Resposta ao toque | Errar a lambida não tinha resposta; ao cavar, a terra só voava no fim e as patas ficavam fora da tela | Grãos e um toque baixinho ao errar, gotinhas ao acertar; as patas aparecem cavando, e cada batida solta terra e som |
+| 22/12/2026 | Custo das formigas | Todas eram preparadas e enviadas à placa, mesmo fora da imagem | Só as que estão na imagem (as de perto, que fazem sombra, sempre). O movimento delas não mudou |
+| 22/12/2026 | Capim | Pé largo e quase preto, sem sombra; trocava de modelo em blocos de 16 m | Nasce fino e da cor do chão; o de perto faz sombra na Alta e na Ultra; troca em blocos de 8 m, a mais de 10 m de você |
+| 22/12/2026 | Sombra na Baixa | Acabava a 35 m, no meio da clareira | Vai até 55 m, com um filtro mais leve |

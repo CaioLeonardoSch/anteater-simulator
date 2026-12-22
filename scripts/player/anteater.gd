@@ -72,6 +72,9 @@ var t_mushroom := -1
 var t_stuck := PackedInt32Array()
 var _stuck_offsets: Array[Vector3] = []
 var lick_cooldown := 0.0
+## A ida da língua leva no máximo isto (s): ela chega e já gruda. O ritmo das
+## lambidas não muda (quem manda nele é lick_cooldown).
+const TONGUE_OUT_MAX := 0.14
 ## Olheiro: o buraco para onde a mira aponta (formigueiro, câmara aberta ou -1
 ## para um olheiro do monte, e o ponto da boca do buraco), a recarga e se a
 ## lambida em andamento é dentro de um buraco.
@@ -585,7 +588,7 @@ func _update_tongue(delta: float) -> void:
 func _tip_at(t: float) -> Vector3:
 	if t_state == Tongue.OUT:
 		var k := clampf(t / t_dur_out, 0.0, 1.0)
-		return mouth_view().lerp(t_target, 1.0 - pow(1.0 - k, 3.0))
+		return mouth_view().lerp(t_target, 1.0 - pow(1.0 - k, 2.0))
 	if t_state == Tongue.SPIN:
 		# A ponta gira dentro do buraco, cada vez mais funda.
 		var a := t * 22.0
@@ -598,7 +601,7 @@ func _tip_at(t: float) -> Vector3:
 func _start_flick() -> void:
 	var period := 1.0 / GameState.lick_rate()
 	lick_cooldown = period
-	t_dur_out = period * 0.36
+	t_dur_out = minf(period * 0.36, TONGUE_OUT_MAX)
 	t_dur_back = period * 0.5
 	t_hole = false
 	if aim_hole:

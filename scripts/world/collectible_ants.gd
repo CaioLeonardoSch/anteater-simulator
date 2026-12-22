@@ -8,6 +8,7 @@ extends Node3D
 
 const Collectibles := preload("res://scripts/collectibles.gd")
 const AntMeshBuilder := preload("res://scripts/ants/ant_mesh_builder.gd")
+const AntField := preload("res://scripts/ants/ant_field.gd")
 
 ## Um terço maiores que as operárias (AntField.WORKER_SIZE, 0,15 m): pequenas
 ## e escondidas, mas com a fantasia dando para ver de perto.
@@ -76,7 +77,7 @@ func _process(delta: float) -> void:
 ## O jeito de cada uma ficar no lugar.
 func _move(a: Dictionary, delta: float) -> void:
 	a.t += delta
-	var step: float = delta / (SIZE * 0.32)
+	var step: float = delta / (SIZE * AntField.GAIT_STEP)
 	match String(a.def.move):
 		"look":
 			# Parada, virando devagar para um lado e para o outro.
@@ -109,7 +110,7 @@ func _move(a: Dictionary, delta: float) -> void:
 			a.pos = pos + dir * mv
 			if dir != Vector2.ZERO:
 				a.yaw = atan2(-dir.x, -dir.y)
-			a.gait += mv / (SIZE * 0.32)
+			a.gait += mv / (SIZE * AntField.GAIT_STEP)
 			if dist <= mv + 0.001:
 				a.dir = -a.dir
 				a.wait = PATROL_PAUSE

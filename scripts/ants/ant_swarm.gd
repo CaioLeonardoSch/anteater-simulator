@@ -135,6 +135,8 @@ const BUZZ_EVERY := Vector2(2.5, 5.0)
 var _buzz: AudioStreamPlayer3D
 var _buzz_wait := 0.0
 var rnd := PackedFloat32Array()
+## Tom da cor (multiplica): o da formiga de campo vem junto com ela.
+var tone := PackedFloat32Array()
 var seed_of := PackedFloat32Array()
 ## Escala extra (formigas encolhem na boca do tamanduá).
 var shrink := PackedFloat32Array()
@@ -229,7 +231,7 @@ func setup(w, col) -> void:
 	for arr in [alive, kind, mode, carry]:
 		arr.resize(CAPACITY)
 		arr.fill(0)
-	for arr in [s, dir, lateral, speed, yaw, gait, timer, highlight, rnd, seed_of, shrink, pitch]:
+	for arr in [s, dir, lateral, speed, yaw, gait, timer, highlight, rnd, tone, seed_of, shrink, pitch]:
 		arr.resize(CAPACITY)
 		arr.fill(0.0)
 	trail_id.resize(CAPACITY)
@@ -305,6 +307,7 @@ func _take_slot() -> int:
 	_top = maxi(_top, i + 1)
 	alive_count += 1
 	rnd[i] = randf()
+	tone[i] = 0.88 + rnd[i] * 0.24
 	seed_of[i] = float(randi() % 1024)
 	gait[i] = randf() * TAU
 	timer[i] = 0.0
@@ -531,6 +534,10 @@ func take_from_field(ci: int, fi: int, m: int) -> int:
 	var size: float = field.size_of(ci, fi)
 	rnd[i] = clampf((size / SIZE[WORKER] - 0.92) / 0.16, 0.0, 1.0)
 	seed_of[i] = field.seed_of(ci, fi)
+	# O que se vê nela não pode mudar na troca: tom, passo e brilho do faro.
+	tone[i] = field.tone_of(ci, fi)
+	gait[i] = field.gait_of(ci, fi)
+	highlight[i] = field.highlight_left(ci, fi)
 	speed[i] = field.speed_of(ci, fi)
 	pos[i] = Vector3(st.x, st.y, st.z)
 	yaw[i] = st.w
@@ -539,7 +546,7 @@ func take_from_field(ci: int, fi: int, m: int) -> int:
 		var sd: Vector2 = field.trail_s(ci, fi)
 		s[i] = sd.x
 		dir[i] = sd.y
-		lateral[i] = 0.0
+		lateral[i] = field.lateral_of(ci, fi)
 	else:
 		anchor[i] = Vector3(ch.home.x, 0.0, ch.home.y)
 	if m == Mode.GHOST:
@@ -558,6 +565,7 @@ func _back_to_field(i: int, rejoin: bool) -> void:
 			field.rejoin_home(ci, fi)
 	else:
 		field.unhide(ci, fi)
+	field.highlight(ci, fi, highlight[i])
 	despawn(i)
 
 
@@ -813,7 +821,8 @@ func _update_ghost(i: int, delta: float) -> void:
 		return
 	pos[i] = Vector3(st.x, st.y, st.z)
 	yaw[i] = st.w
-	gait[i] += speed[i] * delta / (SIZE[WORKER] * 0.32)
+	# O passo do campo: não pula nem ao entrar na mira nem ao sair dela.
+	gait[i] = field.gait_of(ci, origin_idx[i])
 
 
 ## Moradoras andam em círculos dentro da câmara e se afastam do focinho. A
@@ -1475,7 +1484,7 @@ func _process(delta: float) -> void:
 		elif m == Mode.STUCK:
 			basis = basis * Basis(Vector3.RIGHT, -1.2)
 		basis = basis.scaled(Vector3.ONE * size)
-		var tint := 0.88 + rnd[i] * 0.24
+		var tint := tone[i]
 		var hl := clampf(highlight[i], 0.0, 1.0)
 		if k == QUEEN:
 			hl = maxf(hl, 0.45 + sin(_time * 3.0) * 0.15)

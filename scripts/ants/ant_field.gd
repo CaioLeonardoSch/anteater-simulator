@@ -43,6 +43,8 @@ const WORKER_SIZE := 0.15
 const TRAIL_SPEED := 0.7
 ## Igual à da trilha.
 const ROAM_SPEED := TRAIL_SPEED
+## Velocidade que o shader usa no passo das que passeiam (m/s).
+const ROAM_GAIT_SPEED := 0.55
 ## Chance de uma formiga aparecer de chapéu de Natal (0,00625%).
 const HAT_CHANCE := 0.0000625
 ## Some no buraco (trilha: perto do olheiro; passeio: perto da câmara).
@@ -772,6 +774,29 @@ func unhide(ci: int, i: int) -> void:
 func speed_of(ci: int, i: int) -> float:
 	var ch := chunks[ci]
 	return ch.buf[i * STRIDE + 10] if ch.kind == TRAIL else ROAM_SPEED
+
+
+## Na trilha: desvio da formiga para o lado (m), sem o balanço dela.
+func lateral_of(ci: int, i: int) -> float:
+	return chunks[ci].buf[i * STRIDE + 4]
+
+
+## Passo das patas agora (rad): a mesma conta do shader (gait).
+func gait_of(ci: int, i: int) -> float:
+	var ch := chunks[ci]
+	var o := i * STRIDE
+	var walk := ch.buf[o + 10] if ch.kind == TRAIL else ROAM_GAIT_SPEED
+	return time * walk / (ch.buf[o + 5] * 0.32) + ch.buf[o + 6]
+
+
+## Tom da cor da formiga (multiplica).
+func tone_of(ci: int, i: int) -> float:
+	return chunks[ci].buf[i * STRIDE + 12]
+
+
+## Quanto falta do brilho do faro (s).
+func highlight_left(ci: int, i: int) -> float:
+	return maxf(chunks[ci].buf[i * STRIDE + 9] - time, 0.0)
 
 
 func is_alive(ci: int, i: int) -> bool:

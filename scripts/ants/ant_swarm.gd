@@ -41,6 +41,8 @@ const TILT_DIST := 30.0
 ## cada lado), e medir a cada quadro custava uns 4 ms com centenas de
 ## moradoras à vista.
 const TILT_MOVE := 0.02
+## Longe da câmera a folga cresce: esta parte da distância (0,5% = 5 cm a 10 m).
+const TILT_MOVE_FAR := 0.005
 ## Moradoras de câmaras longe do tamanduá: simuladas 1 vez a cada 4 passos
 ## e não desenhadas muito longe (estão dentro do buraco, nem dá para ver).
 const CHAMBER_SIM_LOD_DIST := 20.0
@@ -1335,8 +1337,8 @@ func densest_point(around: Vector3, max_dist: float) -> Vector3:
 
 ## Chão inclinado embaixo da formiga: o "para cima" segue a normal do chão.
 ## Com `i`, conta também a tampa fechada da câmara da formiga, e a inclinação
-## fica guardada (veja TILT_MOVE).
-func _ground_basis(p: Vector3, a: float, i: int = -1) -> Basis:
+## fica guardada (veja TILT_MOVE); `d2` = distância até a câmera, ao quadrado.
+func _ground_basis(p: Vector3, a: float, i: int = -1, d2: float = 0.0) -> Basis:
 	var up: Vector3
 	if i < 0:
 		up = _ground_up(p, -1)
@@ -1345,7 +1347,7 @@ func _ground_basis(p: Vector3, a: float, i: int = -1) -> Basis:
 		var at := _tilt_at[i]
 		var dx := p.x - at.x
 		var dz := p.z - at.z
-		if _tilt_ver[i] == _ground_ver and at.y == code and dx * dx + dz * dz < TILT_MOVE * TILT_MOVE:
+		if _tilt_ver[i] == _ground_ver and at.y == code and dx * dx + dz * dz < maxf(TILT_MOVE * TILT_MOVE, d2 * TILT_MOVE_FAR * TILT_MOVE_FAR):
 			up = _tilt_up[i]
 		else:
 			up = _ground_up(p, code)
@@ -1447,7 +1449,7 @@ func _process(delta: float) -> void:
 		var origin := p
 		var m := mode[i]
 		if k == WORKER and d2 < tilt2 and m != Mode.STUCK:
-			basis = _ground_basis(p, yaw[i], i)
+			basis = _ground_basis(p, yaw[i], i, d2)
 		if m == Mode.ENTER or m == Mode.EMERGE:
 			# Mergulhando no buraco (cabeça para baixo) ou saindo dele (para cima).
 			basis = basis * Basis(Vector3.RIGHT, pitch[i])

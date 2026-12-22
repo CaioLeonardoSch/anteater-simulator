@@ -61,6 +61,10 @@ const WAKE_FLEE_DIST := 9.0
 ## Câmara aberta: depois de fugir, as moradoras passeiam até esta distância
 ## dela (m), por cima do monte também.
 const WANDER_RADIUS := 5.0
+## Fugindo ou tonta, quem estava num tronco cai até o chão neste tempo (s).
+const DROP_TIME := 0.25
+## Enquanto cai, o contorno dos obstáculos a empurra no máximo a isto (m/s).
+const DROP_SIDE := 2.5
 ## Quanto tempo a formiga "na mira" fica com o enxame antes de voltar ao campo.
 const GHOST_TIME := 1.2
 
@@ -154,6 +158,12 @@ var pitch := PackedFloat32Array()
 var _tilt_at := PackedVector3Array()
 var _tilt_up := PackedVector3Array()
 var _tilt_ver := PackedInt32Array()
+## Subindo num tronco: o "para fora" dele e para onde ela anda (veja climb_up e
+## climb_fwd em AntField).
+var _bark := PackedVector3Array()
+var _bark_fwd := PackedVector3Array()
+## Caindo: de que altura acima do chão ela saiu (m) e quanto falta (1 a 0).
+var _drop := PackedVector2Array()
 ## Muda a cada vez que o chão muda (veja ground_changed).
 var _ground_ver := 0
 ## Terra em volta de cada câmara do campo aberta, pelo código dela: a forma
@@ -265,6 +275,9 @@ func setup(w, col) -> void:
 	_tilt_up.resize(CAPACITY)
 	_tilt_ver.resize(CAPACITY)
 	_tilt_ver.fill(-1)
+	_bark.resize(CAPACITY)
+	_bark_fwd.resize(CAPACITY)
+	_drop.resize(CAPACITY)
 	ground_changed()
 	_free.resize(CAPACITY)
 	for i in CAPACITY:
@@ -333,6 +346,8 @@ func _take_slot() -> int:
 	shrink[i] = 1.0
 	pitch[i] = 0.0
 	_tilt_ver[i] = -1
+	_bark[i] = Vector3.ZERO
+	_drop[i] = Vector2.ZERO
 	carry[i] = 2 if randf() < AntField.hat_chance() else 0
 	vel[i] = Vector2.ZERO
 	home[i] = -1
@@ -542,6 +557,7 @@ func take_from_field(ci: int, fi: int, m: int) -> int:
 	var i := _take_slot()
 	if i < 0:
 		return -1
+	_follow_bark(i)
 	field.hide_ant(ci, fi)
 	kind[i] = WORKER
 	mode[i] = m
@@ -585,6 +601,27 @@ func _back_to_field(i: int, rejoin: bool) -> void:
 		field.unhide(ci, fi)
 	field.highlight(ci, fi, highlight[i])
 	despawn(i)
+
+
+## Guarda como a formiga i fica no tronco (logo depois de field.ant_state dela).
+func _follow_bark(i: int) -> void:
+	_bark[i] = field.climb_up
+	_bark_fwd[i] = field.climb_fwd.normalized()
+
+
+## A formiga i larga de onde está e começa a cair até o chão (veja DROP_TIME).
+func _start_drop(i: int) -> void:
+	_drop[i] = Vector2(pos[i].y - _home_surface(i, pos[i].x, pos[i].z), 1.0)
+
+
+## Um passo da queda: quanto ela ainda está acima do chão (m).
+func _fall(i: int, delta: float) -> float:
+	var d := _drop[i]
+	d.y = maxf(d.y - delta / DROP_TIME, 0.0)
+	_drop[i] = d
+	if d.y == 0.0:
+		_bark[i] = Vector3.ZERO
+	return d.x * d.y
 
 
 func _is_field_trail(i: int) -> bool:
@@ -711,6 +748,8 @@ func _start_flee(i: int, from: Vector2, speed_mult: float = 1.0) -> void:
 	away = away.normalized().rotated(randf_range(-0.7, 0.7))
 	mode[i] = Mode.FLEE
 	pitch[i] = 0.0
+	if kind[i] == WORKER:
+		_start_drop(i)
 	vel[i] = away * PANIC_SPEED[kind[i]] * speed_mult * randf_range(0.85, 1.15)
 	# Moradoras correm mais longe antes de pensar em voltar para a câmara.
 	timer[i] = randf_range(2.4, 3.8) if home[i] >= 0 else randf_range(1.2, 2.2)
@@ -745,7 +784,8 @@ func _update_free(i: int, delta: float) -> void:
 	var p2 := Vector2(pos[i].x, pos[i].z) + v * delta
 	# Contorna arbustos, árvores, cupinzeiros e lagoas (pedras e troncos ela sobe).
 	var pv := _avoid(p2, v)
-	p2 = Vector2(pv.x, pv.y)
+	# Largando o tronco, sai de dentro do obstáculo aos poucos, sem pular para o lado.
+	p2 = Vector2(pv.x, pv.y) if _drop[i].y <= 0.0 else p2.move_toward(Vector2(pv.x, pv.y), DROP_SIDE * delta)
 	v = Vector2(pv.z, pv.w)
 	var limit: float = world.walk_limit(p2) - 0.3
 	if p2.length() > limit:
@@ -755,6 +795,8 @@ func _update_free(i: int, delta: float) -> void:
 	var y: float = _home_surface(i, p2.x, p2.y)
 	if kind[i] == TANAJURA:
 		y += 0.45 + sin(_time * 3.0 + rnd[i] * 9.0) * 0.15
+	elif _drop[i].y > 0.0:
+		y += _fall(i, delta)
 	pos[i] = Vector3(p2.x, y, p2.y)
 	if v.length_squared() > 0.0001:
 		yaw[i] = lerp_angle(yaw[i], atan2(-v.x, -v.y), minf(delta * 12.0, 1.0))
@@ -837,6 +879,7 @@ func _update_ghost(i: int, delta: float) -> void:
 	if st.w == INF or timer[i] <= 0.0:
 		_back_to_field(i, false)
 		return
+	_follow_bark(i)
 	pos[i] = Vector3(st.x, st.y, st.z)
 	yaw[i] = st.w
 	# O passo do campo: não pula nem ao entrar na mira nem ao sair dela.
@@ -899,6 +942,8 @@ func _enter_chance(i: int, p2: Vector2) -> float:
 
 func _update_stunned(i: int, delta: float) -> void:
 	timer[i] -= delta
+	if _drop[i].y > 0.0:
+		pos[i].y = _home_surface(i, pos[i].x, pos[i].z) + _fall(i, delta)
 	if pull_target != Vector3.INF and kind[i] != QUEEN:
 		var p := pos[i]
 		var to := pull_target - p
@@ -906,7 +951,7 @@ func _update_stunned(i: int, delta: float) -> void:
 		var d := to.length()
 		if d > 0.35:
 			var p2 := Vector2(p.x, p.z) + Vector2(to.x, to.z) / d * minf(2.6 * delta, d)
-			pos[i] = Vector3(p2.x, _home_surface(i, p2.x, p2.y), p2.y)
+			pos[i] = Vector3(p2.x, _home_surface(i, p2.x, p2.y) + _drop[i].x * _drop[i].y, p2.y)
 	if timer[i] <= 0.0:
 		# Acordou perto do tamanduá: continua fugindo de medo.
 		var tp2 := Vector2(threat_pos.x, threat_pos.z)
@@ -1121,7 +1166,7 @@ func stun_radius(center: Vector3, radius: float, duration: float) -> int:
 			mode[i] = Mode.STUNNED
 			timer[i] = duration * randf_range(0.9, 1.15)
 			pitch[i] = 0.0
-			pos[i].y = _home_surface(i, pos[i].x, pos[i].z)
+			_start_drop(i)
 			n += 1
 	return n
 
@@ -1397,6 +1442,20 @@ func _ground_basis(p: Vector3, a: float, i: int = -1, d2: float = 0.0) -> Basis:
 	return Basis(fwd.cross(up), up, -fwd)
 
 
+## No tronco: o "para cima" é o "para fora" dele e o corpo aponta para onde ela
+## sobe ou desce, como no shader. Caindo, volta aos poucos para o do chão (`b`).
+func _bark_basis(i: int, b: Basis) -> Basis:
+	var k := 1.0 if mode[i] == Mode.GHOST else _drop[i].y
+	var side := _bark[i]
+	var up := b.y.lerp(Vector3(side.x, 0.0, side.z), side.y * k).normalized()
+	var fwd := (-b.z).lerp(_bark_fwd[i], k)
+	fwd -= up * fwd.dot(up)
+	if fwd.length_squared() < 1e-6:
+		fwd = up.cross(Vector3.BACK)
+	fwd = fwd.normalized()
+	return Basis(fwd.cross(up), up, -fwd)
+
+
 ## O "para cima" do chão em `p`, com a tampa ou a borda da câmara `code` (-1 = nenhuma).
 func _ground_up(p: Vector3, code: int) -> Vector3:
 	var e := 0.25
@@ -1496,6 +1555,8 @@ func _process(delta: float) -> void:
 		var m := mode[i]
 		if k == WORKER and d2 < tilt2 and m != Mode.STUCK:
 			basis = _ground_basis(p, yaw[i], i, d2)
+			if _bark[i].y > 0.0:
+				basis = _bark_basis(i, basis)
 		if m == Mode.ENTER or m == Mode.EMERGE:
 			# Mergulhando no buraco (cabeça para baixo) ou saindo dele (para cima).
 			basis = basis * Basis(Vector3.RIGHT, pitch[i])

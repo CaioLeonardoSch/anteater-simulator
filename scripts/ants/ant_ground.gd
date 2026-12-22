@@ -387,3 +387,17 @@ func climb(raw: Vector2) -> Vector4:
 	var p := Vector3(a.x + n.x * ra, a.y, a.z + n.y * ra)
 	p.y = maxf(p.y, _world.ground_height(p.x, p.z))
 	return Vector4(p.x, p.y, p.z, 1.0)
+
+
+## Com `at` = climb(raw), no tronco: o "para fora" dele (x, z) e, no y, quanto
+## ele vale como "para cima" da formiga (0 no chão, 1 a 12 cm dele; a mistura
+## do shader).
+func climb_side(raw: Vector2, at: Vector4) -> Vector3:
+	var x := int((raw.x + size * 0.5) / cell)
+	var z := int((raw.y + size * 0.5) / cell)
+	var t: Dictionary = _trunks[_trunk_idx[z * res + x]]
+	var off: Vector2 = raw - t.c
+	var d := off.length()
+	if d >= float(t.r) + CLIMB_IN:
+		return Vector3.ZERO
+	return Vector3(off.x / d, smoothstep(0.0, 0.12, at.y - _world.ground_height(at.x, at.z)), off.y / d)

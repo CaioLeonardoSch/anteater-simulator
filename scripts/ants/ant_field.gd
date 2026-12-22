@@ -78,6 +78,10 @@ const SORT_DY := 2.5
 
 ## Pedras e troncos por onde as que passeiam sobem; arbustos que elas contornam.
 var ground: AntGround
+## A última formiga pedida a ant_state: o "para fora" do tronco em que ela sobe
+## (veja AntGround.climb_side; zero = não está num tronco) e para onde ela anda.
+var climb_up := Vector3.ZERO
+var climb_fwd := Vector3.FORWARD
 
 class Chunk extends RefCounted:
 	var kind := 0
@@ -513,7 +517,9 @@ func _clear_near(ch: Chunk) -> void:
 
 ## Onde está a formiga i do grupo agora: Vector4(x, y, z, rumo) ou, se ela
 ## está dentro do buraco (ou já foi comida), Vector4 com w = INF.
+## No tronco de uma árvore, climb_up e climb_fwd dizem como o corpo dela fica.
 func ant_state(ch: Chunk, i: int, even_hidden: bool = false) -> Vector4:
+	climb_up = Vector3.ZERO
 	var o := i * STRIDE
 	var b := ch.buf
 	if b[o + 8] < 0.5 and not even_hidden:
@@ -553,6 +559,10 @@ func ant_state(ch: Chunk, i: int, even_hidden: bool = false) -> Vector4:
 		return Vector4(0, 0, 0, INF)
 	if cl.w > 0.5:
 		var nx := ground.climb(raw + dp.normalized() * 0.05)
+		climb_up = ground.climb_side(raw, cl)
+		climb_fwd = Vector3(nx.x - cl.x, nx.y - cl.y, nx.z - cl.z)
+		if nx.w < 0.5 or nx.w > 1.5 or climb_fwd.length_squared() < 1e-8:
+			climb_fwd = Vector3(dp.x, 0.0, dp.y)
 		var mv := Vector2(nx.x - cl.x, nx.z - cl.z)
 		if nx.w < 0.5 or nx.w > 1.5 or mv.length_squared() < 1e-8:
 			mv = dp

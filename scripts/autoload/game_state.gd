@@ -264,6 +264,9 @@ var regions_reached: Array[String] = ["Cerrado"]
 
 var ants_eaten: int = 0
 var points_spent: int = 0
+## id -> habilidade (a tabela não muda): get_upgrade é chamada milhares de vezes
+## por mordida.
+var _upgrade_by_id: Dictionary = _index_upgrades()
 ## Pontos ganhos sem comer (NEST_BONUS por ninho limpo).
 var bonus_points: int = 0
 ## Habilidades compradas: id -> quantos cliques (1 até max_rank).
@@ -593,10 +596,14 @@ func clicks_total() -> int:
 
 
 func get_upgrade(id: String) -> Dictionary:
+	return _upgrade_by_id.get(id, {})
+
+
+func _index_upgrades() -> Dictionary:
+	var by_id := {}
 	for u in UPGRADES:
-		if u.id == id:
-			return u
-	return {}
+		by_id[u.id] = u
+	return by_id
 
 
 ## Preço do próximo clique (o do último, se a habilidade estiver completa).

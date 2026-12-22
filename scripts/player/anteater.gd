@@ -140,6 +140,7 @@ var _dig_swipe := 0.0
 var _dig_sound := 0.0
 var _tremor_anim := 0.0
 var shake := 0.0
+var _shake_time := 0.0
 ## Câmera lisa em monitores rápidos: a física anda a 60 passos por segundo, e a
 ## cada quadro a cabeça é desenhada entre a posição do passo anterior e a do
 ## atual (veja _place_head). Mira, língua e garras usam a posição da física.
@@ -427,8 +428,11 @@ func _process(delta: float) -> void:
 	_last_step_sign = s
 	if shake > 0.0:
 		shake = maxf(shake - delta * 1.4, 0.0)
-		camera.h_offset = randf_range(-1, 1) * shake * 0.03
-		camera.v_offset = randf_range(-1, 1) * shake * 0.03
+		# Ondas de ritmo fixo: o mesmo tremor a 60 e a 165 quadros por segundo.
+		_shake_time += delta
+		var push := shake * 0.02 * bob_k
+		camera.h_offset = (sin(_shake_time * 69.0) + 0.6 * sin(_shake_time * 107.0 + 1.3)) * push
+		camera.v_offset = (sin(_shake_time * 81.0 + 2.1) + 0.6 * sin(_shake_time * 123.0)) * push
 	else:
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0

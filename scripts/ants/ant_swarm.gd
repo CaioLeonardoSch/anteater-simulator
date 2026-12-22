@@ -156,6 +156,10 @@ var _tilt_up := PackedVector3Array()
 var _tilt_ver := PackedInt32Array()
 ## Muda a cada vez que o chão muda (veja ground_changed).
 var _ground_ver := 0
+## Terra em volta de cada câmara do campo aberta, pelo código dela: a forma
+## (nest.roam_shape, sem o buraco do meio) e o centro. Zero = não tem.
+var _rim := PackedVector4Array()
+var _rim_at := PackedVector2Array()
 var _free := PackedInt32Array()
 var alive_count := 0
 ## Uma depois da última vaga ocupada: as voltas pelo enxame param aqui (as
@@ -210,14 +214,27 @@ func _chamber_of(i: int) -> int:
 	return -1
 
 
-## Chão da formiga i: o de todas e, em cima da tampa fechada da câmara dela,
-## a tampa (ela sobe no morrinho).
+## Chão da formiga i: o de todas e, na câmara dela, a tampa fechada (ela sobe
+## no morrinho) ou a borda de terra da aberta.
 func _home_surface(i: int, x: float, z: float) -> float:
 	var y := _surface(x, z)
 	var code := _chamber_of(i)
 	if code >= 0:
-		y += world.nests[code / 16].cap_lift(code % 16, Vector2(x, z))
+		y += _chamber_lift(code, Vector2(x, z))
 	return y
+
+
+## Quanto a câmara `code` levanta o chão em `p2`: a tampa fechada ou, aberta no
+## campo, a terra tirada em volta (no monte ela já está no chão do mundo).
+func _chamber_lift(code: int, p2: Vector2) -> float:
+	var rim := _rim[code]
+	if rim.x > 0.0:
+		var off := p2 - _rim_at[code]
+		# Longe da borda (o mesmo limite de home_lift), nem faz a conta.
+		if off.length_squared() >= rim.x * rim.x * 2.6:
+			return 0.0
+		return AntField.home_lift(rim, off)
+	return world.nests[code / 16].cap_lift(code % 16, p2)
 
 
 func setup(w, col) -> void:
@@ -248,6 +265,7 @@ func setup(w, col) -> void:
 	_tilt_up.resize(CAPACITY)
 	_tilt_ver.resize(CAPACITY)
 	_tilt_ver.fill(-1)
+	ground_changed()
 	_free.resize(CAPACITY)
 	for i in CAPACITY:
 		_free[i] = CAPACITY - 1 - i
@@ -369,7 +387,7 @@ func spawn_resident(ant_kind: int, home_code: int, center: Vector2, radius: floa
 		if half_len > 0.0:
 			p2 += Vector2(cos(axis), sin(axis)) * half_len * randf_range(-1.0, 1.0) * (0.35 if from_tunnel else 0.9)
 	vel[i] = Vector2(cos(a + (0.3 if from_tunnel else 1.7)), sin(a + (0.3 if from_tunnel else 1.7))) * speed[i]
-	pos[i] = Vector3(p2.x, _surface(p2.x, p2.y), p2.y)
+	pos[i] = Vector3(p2.x, _home_surface(i, p2.x, p2.y), p2.y)
 	yaw[i] = randf() * TAU
 	if hole.w > 0.0 and ant_kind != QUEEN:
 		# Sobe de dentro do buraco, com a cabeça para cima.
@@ -928,7 +946,7 @@ func disperse(i: int, center: Vector2, instant: bool = false, radius: float = WA
 	lateral[i] = -1.0
 	if instant:
 		var spot := center + Vector2.RIGHT.rotated(randf() * TAU) * radius * sqrt(randf())
-		pos[i] = Vector3(spot.x, _surface(spot.x, spot.y), spot.y)
+		pos[i] = Vector3(spot.x, _home_surface(i, spot.x, spot.y), spot.y)
 		mode[i] = Mode.CHAMBER
 
 
@@ -1356,7 +1374,7 @@ func densest_point(around: Vector3, max_dist: float) -> Vector3:
 
 
 ## Chão inclinado embaixo da formiga: o "para cima" segue a normal do chão.
-## Com `i`, conta também a tampa fechada da câmara da formiga, e a inclinação
+## Com `i`, conta também a tampa (ou a borda) da câmara da formiga, e a inclinação
 ## fica guardada (veja TILT_MOVE); `d2` = distância até a câmera, ao quadrado.
 func _ground_basis(p: Vector3, a: float, i: int = -1, d2: float = 0.0) -> Basis:
 	var up: Vector3
@@ -1379,25 +1397,33 @@ func _ground_basis(p: Vector3, a: float, i: int = -1, d2: float = 0.0) -> Basis:
 	return Basis(fwd.cross(up), up, -fwd)
 
 
-## O "para cima" do chão em `p`, com a tampa fechada da câmara `code` (-1 = nenhuma).
+## O "para cima" do chão em `p`, com a tampa ou a borda da câmara `code` (-1 = nenhuma).
 func _ground_up(p: Vector3, code: int) -> Vector3:
 	var e := 0.25
 	var hx: float = (_surface(p.x + e, p.z) - _surface(p.x - e, p.z)) / (2.0 * e)
 	var hz: float = (_surface(p.x, p.z + e) - _surface(p.x, p.z - e)) / (2.0 * e)
 	if code >= 0:
-		var n = world.nests[code / 16]
-		var ci := code % 16
 		var c2 := Vector2(p.x, p.z)
 		var ec := 0.04
-		hx += (n.cap_lift(ci, c2 + Vector2(ec, 0.0)) - n.cap_lift(ci, c2 - Vector2(ec, 0.0))) / (2.0 * ec)
-		hz += (n.cap_lift(ci, c2 + Vector2(0.0, ec)) - n.cap_lift(ci, c2 - Vector2(0.0, ec))) / (2.0 * ec)
+		hx += (_chamber_lift(code, c2 + Vector2(ec, 0.0)) - _chamber_lift(code, c2 - Vector2(ec, 0.0))) / (2.0 * ec)
+		hz += (_chamber_lift(code, c2 + Vector2(0.0, ec)) - _chamber_lift(code, c2 - Vector2(0.0, ec))) / (2.0 * ec)
 	return Vector3(-hx, 1.0, -hz).normalized()
 
 
 ## O chão mudou (uma câmara abriu, um monte foi desmanchado): as inclinações
-## guardadas são medidas de novo.
+## guardadas são medidas de novo, e as câmaras do campo abertas ganham a borda.
 func ground_changed() -> void:
 	_ground_ver += 1
+	_rim.resize(world.nests.size() * 16)
+	_rim.fill(Vector4.ZERO)
+	_rim_at.resize(_rim.size())
+	for n in world.nests:
+		for ci in n.chambers.size():
+			var c = n.chambers[ci]
+			if c.satellite and c.opened:
+				var shape: Vector4 = n.roam_shape(ci)
+				_rim[n.index * 16 + ci] = Vector4(shape.x, shape.y, 0.0, 0.0)
+				_rim_at[n.index * 16 + ci] = c.pos2
 
 
 ## Bater de asas da tanajura mais perto (até BUZZ_DIST metros), de vez em

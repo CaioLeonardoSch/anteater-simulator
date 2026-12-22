@@ -127,6 +127,13 @@ var _dig_swipe := 0.0
 var _dig_sound := 0.0
 var _tremor_anim := 0.0
 var shake := 0.0
+## Câmera lisa em monitores rápidos: a física anda a 60 passos por segundo, e a
+## cada quadro a cabeça é desenhada entre a posição do passo anterior e a do
+## atual (veja _place_head). Mira, língua e garras usam a posição da física.
+var _step_from := Vector3.ZERO
+var _step_to := Vector3.ZERO
+var _step_delta := 1.0 / 60.0
+var _bob_offset := Vector3(0.0, EYE_HEIGHT, 0.0)
 var _bob := 0.0
 var _run_blend := 0.0
 var _last_step_sign := 1.0
@@ -163,6 +170,9 @@ var bot_focus_nest := -1
 
 
 func _ready() -> void:
+	# A câmera do quadro fica pronta antes de quem a usa para desenhar (as
+	# formigas, a mira e o losango do objetivo). A ordem da física não muda.
+	process_priority = -1
 	floor_snap_length = 0.45
 	floor_max_angle = deg_to_rad(55.0)
 	var col := CollisionShape3D.new()
@@ -250,8 +260,16 @@ func place_at(pos2: Vector2, yaw_value: float) -> void:
 	yaw = yaw_value
 	pitch = -0.12
 	velocity = Vector3.ZERO
+	_step_from = global_position
+	_step_to = global_position
+	_place_head(global_position)
+
+
+## Vira a cabeça para onde o jogador olha, com os olhos em cima de `feet`.
+func _place_head(feet: Vector3) -> void:
 	rotation.y = yaw
 	head.rotation.x = pitch
+	head.position = _bob_offset + (feet - global_position).rotated(Vector3.UP, -yaw)
 
 
 ## O clique de lamber é lido antes da interface, para nenhum elemento da tela engolir o clique.
@@ -277,17 +295,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if world == null:
 		return
+	_step_delta = delta
+	_step_from = global_position
+	# Volta a cabeça para a posição da física (o desenho a deixou entre dois passos).
+	_place_head(global_position)
 	var input := Vector2.ZERO
 	var want_run := false
 	if controls_enabled:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		want_run = _run_held(input) and GameState.can_run()
 		_update_dig_latch()
-		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
-		var gs := Settings.gamepad_sensitivity
-		yaw -= look.x * delta * 2.6 * gs
-		var inv := -1.0 if Settings.invert_y else 1.0
-		pitch = clampf(pitch - look.y * delta * 2.0 * gs * inv, -PITCH_MAX, PITCH_MAX)
 	elif bot:
 		_bot_update(delta)
 		input = _bot_input
@@ -334,8 +351,9 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < floor_y - 0.6:
 		global_position.y = floor_y + 0.2
 		velocity.y = 0.0
-	rotation.y = yaw
-	head.rotation.x = pitch
+		_step_from = global_position
+	_step_to = global_position
+	_place_head(global_position)
 	var spd := hv.length()
 	running = want_run and spd > GameState.walk_speed() * 1.1
 	_update_stamina(delta)
@@ -360,6 +378,13 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	if controls_enabled:
+		# Olhar com o controle (o mouse vira em _unhandled_input).
+		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		var gs := Settings.gamepad_sensitivity
+		var inv := -1.0 if Settings.invert_y else 1.0
+		yaw -= look.x * delta * 2.6 * gs
+		pitch = clampf(pitch - look.y * delta * 2.0 * gs * inv, -PITCH_MAX, PITCH_MAX)
 	var spd := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and spd > 0.2:
 		_bob += delta * (4.0 + spd * 1.6)
@@ -369,7 +394,9 @@ func _process(delta: float) -> void:
 	var amp := clampf(spd / 6.0, 0.0, 1.2) * 0.02 * (0.4 + 0.6 * bob_k)
 	var gallop := _run_blend * bob_k
 	amp += 0.035 * gallop
-	head.position = Vector3(sin(_bob * 0.5) * amp * 0.7, EYE_HEIGHT + absf(sin(_bob)) * amp, 0.0)
+	_bob_offset = Vector3(sin(_bob * 0.5) * amp * 0.7, EYE_HEIGHT + absf(sin(_bob)) * amp, 0.0)
+	var feet := _step_from.lerp(_step_to, Engine.get_physics_interpolation_fraction())
+	_place_head(feet)
 	camera.rotation.z = sin(_bob * 0.5) * (amp * 0.25 + 0.014 * gallop)
 	camera.rotation.x = (absf(cos(_bob)) - 0.5) * 0.022 * gallop
 	var s := signf(sin(_bob))
@@ -397,7 +424,7 @@ func _process(delta: float) -> void:
 	_update_tongue_visual()
 	world.follow_camera(camera.global_position)
 	swarm.cam_pos = camera.global_position
-	RenderingServer.global_shader_parameter_set("player_pos", global_position)
+	RenderingServer.global_shader_parameter_set("player_pos", feet)
 
 
 ## Correr: segurando a tecla ou, com "Correr: Apertar" nas configurações,
@@ -525,9 +552,8 @@ func _update_tongue(delta: float) -> void:
 			# Com Mira, a ponta vai atrás do inseto até alcançar.
 			if t_follow >= 0 and swarm.alive[t_follow] == 1 and swarm.mode[t_follow] != swarm.Mode.STUCK:
 				t_target = swarm.body_point(t_follow)
-			var k := clampf(t_time / t_dur_out, 0.0, 1.0)
-			t_tip = mouth_view().lerp(t_target, 1.0 - pow(1.0 - k, 3.0))
-			if k >= 1.0:
+			t_tip = _tip_at(t_time)
+			if t_time >= t_dur_out:
 				t_time = 0.0
 				if t_hole:
 					t_state = Tongue.SPIN
@@ -536,11 +562,8 @@ func _update_tongue(delta: float) -> void:
 					_capture()
 					t_state = Tongue.BACK
 		Tongue.SPIN:
-			# A ponta gira dentro do buraco, cada vez mais funda.
 			t_time += delta
-			var a := t_time * 22.0
-			var depth := 0.03 + 0.05 * minf(t_time / OLHEIRO_SPIN, 1.0)
-			t_tip = t_target + Vector3(cos(a) * 0.022, -depth, sin(a) * 0.022)
+			t_tip = _tip_at(t_time)
 			if t_time >= OLHEIRO_SPIN:
 				_capture_hole()
 				t_target = t_tip
@@ -548,12 +571,25 @@ func _update_tongue(delta: float) -> void:
 				t_time = 0.0
 		Tongue.BACK:
 			t_time += delta
-			var k := clampf(t_time / t_dur_back, 0.0, 1.0)
-			t_tip = t_target.lerp(mouth_view(), k * k)
-			_carry_stuck()
-			if k >= 1.0:
+			t_tip = _tip_at(t_time)
+			_carry_stuck(t_tip)
+			if t_time >= t_dur_back:
 				_swallow()
 				t_state = Tongue.IDLE
+
+
+## Onde está a ponta da língua aos `t` segundos deste pedaço da lambida.
+func _tip_at(t: float) -> Vector3:
+	if t_state == Tongue.OUT:
+		var k := clampf(t / t_dur_out, 0.0, 1.0)
+		return mouth_view().lerp(t_target, 1.0 - pow(1.0 - k, 3.0))
+	if t_state == Tongue.SPIN:
+		# A ponta gira dentro do buraco, cada vez mais funda.
+		var a := t * 22.0
+		var depth := 0.03 + 0.05 * minf(t / OLHEIRO_SPIN, 1.0)
+		return t_target + Vector3(cos(a) * 0.022, -depth, sin(a) * 0.022)
+	var k := clampf(t / t_dur_back, 0.0, 1.0)
+	return t_target.lerp(mouth_view(), k * k)
 
 
 func _start_flick() -> void:
@@ -752,14 +788,14 @@ func dev_olheiro() -> void:
 		_start_flick()
 
 
-func _carry_stuck() -> void:
+func _carry_stuck(tip: Vector3) -> void:
 	var cam := camera.global_position
-	var shrink := clampf(t_tip.distance_to(cam) / 0.9, 0.12, 1.0)
+	var shrink := clampf(tip.distance_to(cam) / 0.9, 0.12, 1.0)
 	if t_mushroom >= 0:
-		world.mushrooms.carry(t_mushroom, t_tip - Vector3(0, 0.02, 0) * shrink, shrink)
+		world.mushrooms.carry(t_mushroom, tip - Vector3(0, 0.02, 0) * shrink, shrink)
 	for k in t_stuck.size():
 		var i := t_stuck[k]
-		swarm.pos[i] = t_tip + _stuck_offsets[k] * shrink - Vector3(0, 0.02, 0) * shrink
+		swarm.pos[i] = tip + _stuck_offsets[k] * shrink - Vector3(0, 0.02, 0) * shrink
 		swarm.shrink[i] = shrink
 
 
@@ -806,9 +842,14 @@ func _update_tongue_visual() -> void:
 		tongue_mi.visible = false
 		return
 	tongue_mi.visible = true
+	# A ponta também anda a cada quadro, no mesmo atraso da câmera.
+	var late := (1.0 - Engine.get_physics_interpolation_fraction()) * _step_delta
+	var tip := _tip_at(maxf(t_time - late, 0.0))
+	if t_state == Tongue.BACK:
+		_carry_stuck(tip)
 	tongue_mi.global_transform = Transform3D.IDENTITY
 	var p0 := mouth_view()
-	var p3 := t_tip
+	var p3 := tip
 	var length := p0.distance_to(p3)
 	var sdir := (camera.global_transform.basis * SnoutBuilder.SNOUT_DIR).normalized()
 	var p1 := p0 + sdir * length * 0.3

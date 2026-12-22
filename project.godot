@@ -41,6 +41,10 @@ window/stretch/aspect="expand"
 
 theme/custom_font="res://assets/fonts/AlegreyaSans-Medium.ttf"
 
+[physics]
+
+common/physics_jitter_fix=0.0
+
 [rendering]
 
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

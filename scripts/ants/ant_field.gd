@@ -129,6 +129,8 @@ var roam_chunk := {}
 var _mats: Array[ShaderMaterial] = []
 var _scent_mats: Array[ShaderMaterial] = []
 var _meshes: Array[Mesh] = []
+## LOD_BANDS com a opção "Detalhe das formigas" (Settings.ant_lod_scale).
+var _bands: Array[Vector2] = []
 var _scent_on := false
 var _glow := Color(1.0, 0.75, 0.3)
 ## Faixa (no chão, ao quadrado) de cada camada de perto, já com a folga.
@@ -148,12 +150,8 @@ func build(w, trail_counts: Array, roams: Array, rng: RandomNumberGenerator) -> 
 	height_res = w.area.field_height_res
 	for lod in LOD_BANDS.size():
 		_meshes.append(AntMeshBuilder.build("worker", lod))
-	# A distância de verdade (3D) fica entre a do chão (h) e raiz(h² + dy²).
-	for lod in NEAR_LODS:
-		var band: Vector2 = LOD_BANDS[lod]
-		var lo := maxf(band.x - SORT_MARGIN, 0.0)
-		_sort_lo2.append(maxf(lo * lo - SORT_DY * SORT_DY, 0.0))
-		_sort_hi2.append(pow(band.y + SORT_MARGIN, 2.0))
+	_update_bands()
+	Settings.changed.connect(_update_bands)
 	var trail_tex := _trail_texture()
 	var height_tex := _height_texture()
 	ground = AntGround.new()
@@ -329,6 +327,33 @@ func _add_roam_chunk(code: int, home: Vector2, reach: float, n: int, rng: Random
 	_finish_chunk(ch, AABB(Vector3(home.x, y, home.y) - ext, ext * 2.0))
 
 
+## Faixas de distância das malhas: nas qualidades menores, as detalhadas vão
+## menos longe (as três primeiras trocas; o fim da quarta não muda).
+func _update_bands() -> void:
+	var k := Settings.ant_lod_scale()
+	var bands: Array[Vector2] = []
+	for lod in LOD_BANDS.size():
+		var band: Vector2 = LOD_BANDS[lod]
+		bands.append(Vector2(band.x * (k if lod <= NEAR_LODS else 1.0), band.y * (k if lod < NEAR_LODS else 1.0)))
+	if bands == _bands:
+		return
+	_bands = bands
+	# A distância de verdade (3D) fica entre a do chão (h) e raiz(h² + dy²).
+	_sort_lo2.clear()
+	_sort_hi2.clear()
+	for lod in NEAR_LODS:
+		var lo := maxf(bands[lod].x - SORT_MARGIN, 0.0)
+		_sort_lo2.append(maxf(lo * lo - SORT_DY * SORT_DY, 0.0))
+		_sort_hi2.append(pow(bands[lod].y + SORT_MARGIN, 2.0))
+	for ch in chunks:
+		for lod in LOD_BANDS.size():
+			ch.mmis[lod].set_instance_shader_parameter("lod_band", bands[lod])
+		for j in SHADOW_LODS.size():
+			ch.shadow_mmis[j].set_instance_shader_parameter("lod_band", bands[j])
+		if ch.near_on:
+			_sort_near(ch)
+
+
 func _finish_chunk(ch: Chunk, box: AABB) -> void:
 	ch.center = box.get_center()
 	ch.radius = box.size.length() * 0.5
@@ -349,7 +374,7 @@ func _finish_chunk(ch: Chunk, box: AABB) -> void:
 		mmi.multimesh = mm
 		mmi.material_override = _mats[ch.kind]
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.set_instance_shader_parameter("lod_band", LOD_BANDS[lod])
+		mmi.set_instance_shader_parameter("lod_band", _bands[lod])
 		mmi.set_instance_shader_parameter("glow_color", _glow)
 		mmi.visible = false
 		add_child(mmi)
@@ -366,7 +391,7 @@ func _finish_chunk(ch: Chunk, box: AABB) -> void:
 		smmi.multimesh = smm
 		smmi.material_override = _mats[ch.kind]
 		smmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		smmi.set_instance_shader_parameter("lod_band", LOD_BANDS[k])
+		smmi.set_instance_shader_parameter("lod_band", _bands[k])
 		smmi.visible = false
 		add_child(smmi)
 		ch.shadow_mms.append(smm)
@@ -401,10 +426,10 @@ func _process(delta: float) -> void:
 		# grande, a maior parte dos grupos fica assim).
 		if show or not ch.far_off:
 			for lod in range(NEAR_LODS, LOD_BANDS.size()):
-				var band: Vector2 = LOD_BANDS[lod]
+				var band: Vector2 = _bands[lod]
 				ch.mmis[lod].visible = show and band.x < dmax and band.y > dmin
 			ch.far_off = not show
-		var near: bool = show and dmin < float(LOD_BANDS[NEAR_LODS - 1].y) + SORT_MARGIN
+		var near: bool = show and dmin < float(_bands[NEAR_LODS - 1].y) + SORT_MARGIN
 		if near:
 			var move := SORT_MOVE * ch.sort_k
 			if changed or not ch.near_on or time - ch.sorted_at > SORT_EVERY * ch.sort_k \

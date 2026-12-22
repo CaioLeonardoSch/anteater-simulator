@@ -379,6 +379,7 @@ func _build_settings() -> Control:
 	_add_option(g, "graphics_quality", "Qualidade", Settings.QUALITY_NAMES)
 	_add_option(g, "shadow_quality", "Sombras", Settings.SHADOW_NAMES)
 	_add_option(g, "grass_quality", "Capim", Settings.GRASS_NAMES)
+	_add_option(g, "ant_detail", "Detalhe das formigas", Settings.ANT_NAMES)
 	_add_option(g, "antialiasing", "Suavização (anti-aliasing)", Settings.AA_NAMES)
 	_add_check(g, "ssao", "Sombra de contato (SSAO)")
 	_add_check(g, "ssil", "Luz rebatida (SSIL)")

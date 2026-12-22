@@ -1735,9 +1735,10 @@ func _process(delta: float) -> void:
 		return
 	_counts.fill(0)
 	var cam := cam_pos
-	var lod0 := float(LOD_DISTS[0]) * LOD_DISTS[0]
-	var lod1 := float(LOD_DISTS[1]) * LOD_DISTS[1]
-	var lod2 := float(LOD_DISTS[2]) * LOD_DISTS[2]
+	var near_k := Settings.ant_lod_scale()
+	var lod0 := pow(LOD_DISTS[0] * near_k, 2.0)
+	var lod1 := pow(LOD_DISTS[1] * near_k, 2.0)
+	var lod2 := pow(LOD_DISTS[2] * near_k, 2.0)
 	var far2 := DRAW_DIST * DRAW_DIST
 	var tan_near2 := TANAJURA_NEAR * TANAJURA_NEAR
 	var tilt2 := TILT_DIST * TILT_DIST

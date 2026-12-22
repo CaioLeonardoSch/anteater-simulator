@@ -301,8 +301,8 @@ Em **Configurações**:
 
 | Preset | O que muda |
 |---|---|
-| Baixa | menos capim, sombras curtas, sem SSAO, FXAA, resolução 3D a 80% |
-| Média | SSAO, sombras médias, MSAA 2x (padrão com vídeo integrado) |
+| Baixa | menos capim, sombras simples, formigas detalhadas só bem de perto, sem SSAO, FXAA, resolução 3D a 80% (padrão com vídeo integrado) |
+| Média | SSAO, sombras médias, MSAA 2x |
 | Alta | capim denso, sombras longas (padrão com placa de vídeo dedicada) |
 | Ultra | ainda mais capim, neblina volumétrica, SSIL, MSAA 2x + SMAA |
 

@@ -16,6 +16,7 @@ const FPS_LIMITS := [0, 30, 60, 120, 144, 165, 240]
 const RENDER_SCALES := [1.0, 0.9, 0.8, 0.7, 0.6, 0.5]
 const SHADOW_NAMES := ["Baixa", "Média", "Alta", "Ultra"]
 const GRASS_NAMES := ["Pouco", "Médio", "Muito", "Máximo"]
+const ANT_NAMES := ["Baixo", "Médio", "Alto"]
 ## (Novas opções entram no fim para não mudar o que já está salvo.) SMAA: filtro
 ## de bordas nítido; junto com o MSAA 2x custa bem menos que o MSAA 4x e
 ## suaviza quase igual.
@@ -29,16 +30,16 @@ const HINTS_NAMES := ["Todas", "Poucas", "Nenhuma"]
 
 ## Cada preset de qualidade escolhe todos os itens de "Gráficos".
 const PRESETS := [
-	{"shadow_quality": 0, "grass_quality": 0, "ssao": false, "ssil": false, "volumetric_fog": false,
+	{"shadow_quality": 0, "grass_quality": 0, "ant_detail": 0, "ssao": false, "ssil": false, "volumetric_fog": false,
 		"glow": true, "antialiasing": 1, "render_scale": 0.8},
-	{"shadow_quality": 1, "grass_quality": 1, "ssao": true, "ssil": false, "volumetric_fog": false,
+	{"shadow_quality": 1, "grass_quality": 1, "ant_detail": 1, "ssao": true, "ssil": false, "volumetric_fog": false,
 		"glow": true, "antialiasing": 2, "render_scale": 1.0},
-	{"shadow_quality": 2, "grass_quality": 2, "ssao": true, "ssil": false, "volumetric_fog": false,
+	{"shadow_quality": 2, "grass_quality": 2, "ant_detail": 2, "ssao": true, "ssil": false, "volumetric_fog": false,
 		"glow": true, "antialiasing": 2, "render_scale": 1.0},
-	{"shadow_quality": 3, "grass_quality": 3, "ssao": true, "ssil": true, "volumetric_fog": true,
+	{"shadow_quality": 3, "grass_quality": 3, "ant_detail": 2, "ssao": true, "ssil": true, "volumetric_fog": true,
 		"glow": true, "antialiasing": 6, "render_scale": 1.0},
 ]
-const GRAPHICS_KEYS := ["shadow_quality", "grass_quality", "ssao", "ssil", "volumetric_fog", "glow",
+const GRAPHICS_KEYS := ["shadow_quality", "grass_quality", "ant_detail", "ssao", "ssil", "volumetric_fog", "glow",
 	"antialiasing", "render_scale"]
 
 # Tela
@@ -69,6 +70,7 @@ var render_scale: float = 1.0
 var graphics_quality: int = 2
 var shadow_quality: int = 2
 var grass_quality: int = 2
+var ant_detail: int = 2
 var ssao: bool = true
 var ssil: bool = false
 var volumetric_fog: bool = false
@@ -396,6 +398,7 @@ func load_settings() -> void:
 			set(key, cfg.get_value("graphics", key, get(key)))
 	shadow_quality = clampi(shadow_quality, 0, 3)
 	grass_quality = clampi(grass_quality, 0, 3)
+	ant_detail = clampi(ant_detail, 0, ANT_NAMES.size() - 1)
 	antialiasing = clampi(antialiasing, 0, AA_NAMES.size() - 1)
 	render_scale = clampf(render_scale, 0.5, 1.0)
 	# Versões antigas só tinham "tela cheia: sim/não".
@@ -439,20 +442,24 @@ func load_settings() -> void:
 func _pick_default_quality() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	match RenderingServer.get_video_adapter_type():
-		RenderingDevice.DEVICE_TYPE_DISCRETE_GPU:
-			graphics_quality = 2
-		RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
-			graphics_quality = 1
-		RenderingDevice.DEVICE_TYPE_CPU, RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU:
-			graphics_quality = 0
-		_:
-			graphics_quality = 1
+	graphics_quality = quality_for(RenderingServer.get_video_adapter_type())
 	_apply_preset_values(graphics_quality)
 	# Janela de 1600x900 (ou menor, se a tela for pequena); tela cheia na resolução da tela.
 	var usable := DisplayServer.screen_get_usable_rect().size
 	if usable.x < 1600 or usable.y < 900:
 		window_size = Vector2i(int(usable.x * 0.9), int(usable.y * 0.9))
+
+
+## A qualidade da primeira vez para cada tipo de placa: dedicada abre na Alta, e
+## vídeo integrado (ou nenhum) na Baixa.
+static func quality_for(adapter: RenderingDevice.DeviceType) -> int:
+	match adapter:
+		RenderingDevice.DEVICE_TYPE_DISCRETE_GPU:
+			return 2
+		RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU, \
+				RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU:
+			return 0
+	return 1
 
 
 func save_settings() -> void:
@@ -614,6 +621,11 @@ func sniff_color() -> Color:
 ## Densidade e alcance do capim.
 func grass_density() -> float:
 	return [0.35, 0.6, 1.0, 1.4][grass_quality]
+
+
+## Até onde vão as malhas detalhadas das formigas (1 = as distâncias normais).
+func ant_lod_scale() -> float:
+	return [0.6, 0.8, 1.0][ant_detail]
 
 
 func grass_view_distance() -> float:

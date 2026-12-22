@@ -56,6 +56,9 @@ const CHAMBER_DRAW_DIST := 48.0
 const TRAIL_SIM_FAR := DRAW_DIST + 5.0
 const TRAIL_SIM_EVERY := 8
 const STRIDE := 20
+## As listas de desenho começam deste tamanho (formigas) e crescem em degraus
+## dele: a lista inteira vai para a placa a cada quadro, cheia ou não.
+const LIST_STEP := 64
 ## De quantos em quantos passos as formigas de campo conferem se o tamanduá
 ## está perto.
 const FLEE_CHECK_EVERY := 3
@@ -220,6 +223,8 @@ var pull_target := Vector3.INF
 var _mm: Array[MultiMesh] = []
 var _mmi: Array[MultiMeshInstance3D] = []
 var _buf: Array[PackedFloat32Array] = []
+## Máximo de formigas em cada camada.
+var _caps := PackedInt32Array()
 var _counts := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])
 ## Cópias das camadas que fazem sombra (só sombra, malha simples).
 var _shadow_mm: Array[MultiMesh] = []
@@ -395,15 +400,17 @@ func setup(w, col) -> void:
 	meshes.append(AntMeshBuilder.build("tanajura", 2))
 	var shadow_mesh := {0: meshes[2], 1: meshes[3], LAYER_QUEEN: AntMeshBuilder.build("queen", 2), LAYER_TANAJURA: meshes[6]}
 	var caps := [1200, 2000, CAPACITY, CAPACITY, 16, 60, 60]
+	_caps = PackedInt32Array(caps)
 	for k in caps.size():
-		var mmi := _new_layer(LAYER_NAMES[k], meshes[k], caps[k], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		var room := mini(caps[k], LIST_STEP)
+		var mmi := _new_layer(LAYER_NAMES[k], meshes[k], room, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		_mm.append(mmi.multimesh)
 		_mmi.append(mmi)
 		var buf := PackedFloat32Array()
-		buf.resize(caps[k] * STRIDE)
+		buf.resize(room * STRIDE)
 		_buf.append(buf)
 	for k in SHADOW_LAYERS:
-		var smmi := _new_layer(LAYER_NAMES[k] + "Shadow", shadow_mesh[k], caps[k],
+		var smmi := _new_layer(LAYER_NAMES[k] + "Shadow", shadow_mesh[k], mini(caps[k], LIST_STEP),
 			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		_shadow_mm.append(smmi.multimesh)
 		_shadow_of.append(k)
@@ -1739,7 +1746,7 @@ func _process(delta: float) -> void:
 			a = lerp_angle(_from_yaw[i], a, f)
 			g = lerpf(_from_gait[i], g, f)
 		var slot := _counts[layer]
-		if slot * STRIDE >= _buf[layer].size():
+		if slot * STRIDE >= _buf[layer].size() and not _grow_list(layer):
 			continue
 		_counts[layer] = slot + 1
 		var size: float = SIZE[k] * (0.92 + rnd[i] * 0.16) * shrink[i]
@@ -1792,9 +1799,30 @@ func _process(delta: float) -> void:
 		buf[o + 19] = float(carry[i])
 	_update_buzz(buzz_at, delta)
 	for layer in _mm.size():
-		_mm[layer].buffer = _buf[layer]
-		_mm[layer].visible_instance_count = _counts[layer]
+		_send_list(_mm[layer], layer)
 	for j in _shadow_mm.size():
-		var layer := _shadow_of[j]
-		_shadow_mm[j].buffer = _buf[layer]
-		_shadow_mm[j].visible_instance_count = _counts[layer]
+		_send_list(_shadow_mm[j], _shadow_of[j])
+
+
+## Dá mais lugar à lista da camada, em degraus de LIST_STEP e com metade de
+## folga (ela não encolhe). Falso se já está no máximo dela.
+func _grow_list(layer: int) -> bool:
+	var buf := _buf[layer]
+	var room := buf.size() / STRIDE
+	if room >= _caps[layer]:
+		return false
+	room = mini(ceili(room * 1.5 / LIST_STEP) * LIST_STEP, _caps[layer])
+	buf.resize(room * STRIDE)
+	_buf[layer] = buf
+	return true
+
+
+## Manda a lista da camada para a placa (nada, se não há ninguém nela).
+func _send_list(mm: MultiMesh, layer: int) -> void:
+	if _counts[layer] > 0:
+		var buf := _buf[layer]
+		# Mudar o tamanho apaga o que estava lá: por isso, antes da lista nova.
+		if mm.instance_count * STRIDE != buf.size():
+			mm.instance_count = buf.size() / STRIDE
+		mm.buffer = buf
+	mm.visible_instance_count = _counts[layer]

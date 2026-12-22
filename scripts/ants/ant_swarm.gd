@@ -65,6 +65,9 @@ const WANDER_RADIUS := 5.0
 const DROP_TIME := 0.25
 ## Enquanto cai, o contorno dos obstáculos a empurra no máximo a isto (m/s).
 const DROP_SIDE := 2.5
+## Sobra (m) em volta da tampa ou da borda de uma câmara para decidir se uma
+## formiga está longe dela (cobre os 4 cm para cada lado de _ground_up).
+const LIFT_MARGIN := 0.1
 ## Quanto tempo a formiga "na mira" fica com o enxame antes de voltar ao campo.
 const GHOST_TIME := 1.2
 
@@ -177,6 +180,24 @@ var _ground_ver := 0
 ## (nest.roam_shape, sem o buraco do meio) e o centro. Zero = não tem.
 var _rim := PackedVector4Array()
 var _rim_at := PackedVector2Array()
+## Até onde (m, ao quadrado, com sobra) _chamber_lift pode não dar 0; 0 = em
+## lugar nenhum (câmara do monte aberta).
+var _lift_r2 := PackedFloat32Array()
+## O que _surface lê, guardado por _keep_ground: o terreno, a grade dos montes
+## e a altura das pedras e troncos (lista, pontos por lado, metade do lado e
+## tamanho da célula, em metros).
+var _tr_h := PackedFloat32Array()
+var _tr_n := 0
+var _tr_half := 0.0
+var _tr_cell := 1.0
+var _tr_max := 0.0
+var _mound_grid := PackedInt32Array()
+var _mound_n := 0
+var _mound_cell := 1.0
+var _st_h := PackedFloat32Array()
+var _st_n := 0
+var _st_half := 0.0
+var _st_cell := 1.0
 var _free := PackedInt32Array()
 var alive_count := 0
 ## Uma depois da última vaga ocupada: as voltas pelo enxame param aqui (as
@@ -212,11 +233,64 @@ var _found: Array[Vector4] = []
 
 
 ## Chão das formigas: o terreno e, por cima, as pedras e troncos caídos.
+## É a conta de world.ground_height (com terrain.get_height) mais a de
+## AntGround.extra_height, aqui numa função só: é pedida milhares de vezes por
+## passo, e as chamadas custavam mais que a conta. Mudou lá, mude aqui.
 func _surface(x: float, z: float) -> float:
-	var y: float = world.ground_height(x, z)
-	if field != null and field.ground != null:
-		y += field.ground.extra_height(Vector2(x, z))
-	return y
+	if _st_h.is_empty() and not _keep_ground():
+		return world.ground_height(x, z)
+	var fx := clampf((x + _tr_half) / _tr_cell, 0.0, _tr_max)
+	var fz := clampf((z + _tr_half) / _tr_cell, 0.0, _tr_max)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var k := iz * _tr_n + ix
+	var y := lerpf(lerpf(_tr_h[k], _tr_h[k + 1], tx), lerpf(_tr_h[k + _tr_n], _tr_h[k + _tr_n + 1], tx), fz - iz)
+	ix = int(floor(x / _mound_cell)) + _mound_n / 2
+	iz = int(floor(z / _mound_cell)) + _mound_n / 2
+	if ix >= 0 and iz >= 0 and ix < _mound_n and iz < _mound_n:
+		k = _mound_grid[iz * _mound_n + ix]
+		if k >= 0:
+			y += world.nests[k].dome_height(x, z)
+	# extra_height recebe um Vector2: x e z com a precisão dele.
+	var p := Vector2(x, z)
+	fx = (p.x + _st_half) / _st_cell - 0.5
+	fz = (p.y + _st_half) / _st_cell - 0.5
+	if fx < 0.0 or fz < 0.0 or fx >= _st_n - 1 or fz >= _st_n - 1:
+		return y
+	ix = int(fx)
+	iz = int(fz)
+	k = iz * _st_n + ix
+	var a := _st_h[k]
+	var b := _st_h[k + 1]
+	var c := _st_h[k + _st_n]
+	var d := _st_h[k + _st_n + 1]
+	if a == 0.0 and b == 0.0 and c == 0.0 and d == 0.0:
+		return y
+	tx = fx - ix
+	return y + lerpf(lerpf(a, b, tx), lerpf(c, d, tx), fz - iz)
+
+
+## Guarda as listas de alturas que _surface lê (elas não mudam durante o jogo).
+## Falso enquanto o AntGround não está pronto.
+func _keep_ground() -> bool:
+	if field == null or field.ground == null:
+		return false
+	var tr = world.terrain
+	_tr_h = tr.heights
+	_tr_n = tr.res + 1
+	_tr_half = tr.size * 0.5
+	_tr_cell = tr.cell
+	_tr_max = tr.res - 0.001
+	_mound_grid = world._nest_grid
+	_mound_n = world._nest_grid_n
+	_mound_cell = world.NEST_GRID_CELL
+	var g := field.ground
+	_st_h = g._h
+	_st_n = g.res
+	_st_half = g.size * 0.5
+	_st_cell = g.cell
+	return true
 
 
 ## Câmara da formiga (ninho * 16 + câmara): a das moradoras ou a das que
@@ -235,8 +309,17 @@ func _chamber_of(i: int) -> int:
 ## no morrinho) ou a borda de terra da aberta.
 func _home_surface(i: int, x: float, z: float) -> float:
 	var y := _surface(x, z)
-	var code := _chamber_of(i)
-	if code >= 0:
+	var code := home[i]
+	if code < 0:
+		if origin_chunk[i] < 0:
+			return y
+		code = _chamber_of(i)
+		if code < 0:
+			return y
+	# Longe da câmara (quase sempre), nem faz a conta.
+	var dx := x - _rim_at[code].x
+	var dz := z - _rim_at[code].y
+	if dx * dx + dz * dz < _lift_r2[code]:
 		y += _chamber_lift(code, Vector2(x, z))
 	return y
 
@@ -1519,8 +1602,8 @@ func _ground_up(p: Vector3, code: int) -> Vector3:
 	var e := 0.25
 	var hx: float = (_surface(p.x + e, p.z) - _surface(p.x - e, p.z)) / (2.0 * e)
 	var hz: float = (_surface(p.x, p.z + e) - _surface(p.x, p.z - e)) / (2.0 * e)
-	if code >= 0:
-		var c2 := Vector2(p.x, p.z)
+	var c2 := Vector2(p.x, p.z)
+	if code >= 0 and c2.distance_squared_to(_rim_at[code]) < _lift_r2[code]:
 		var ec := 0.04
 		hx += (_chamber_lift(code, c2 + Vector2(ec, 0.0)) - _chamber_lift(code, c2 - Vector2(ec, 0.0))) / (2.0 * ec)
 		hz += (_chamber_lift(code, c2 + Vector2(0.0, ec)) - _chamber_lift(code, c2 - Vector2(0.0, ec))) / (2.0 * ec)
@@ -1534,13 +1617,19 @@ func ground_changed() -> void:
 	_rim.resize(world.nests.size() * 16)
 	_rim.fill(Vector4.ZERO)
 	_rim_at.resize(_rim.size())
+	_lift_r2.resize(_rim.size())
+	_lift_r2.fill(0.0)
 	for n in world.nests:
 		for ci in n.chambers.size():
 			var c = n.chambers[ci]
+			var code: int = n.index * 16 + ci
+			_rim_at[code] = c.pos2
 			if c.satellite and c.opened:
 				var shape: Vector4 = n.roam_shape(ci)
-				_rim[n.index * 16 + ci] = Vector4(shape.x, shape.y, 0.0, 0.0)
-				_rim_at[n.index * 16 + ci] = c.pos2
+				_rim[code] = Vector4(shape.x, shape.y, 0.0, 0.0)
+				_lift_r2[code] = pow(shape.x * sqrt(2.6) + LIFT_MARGIN, 2.0)
+			elif not c.opened:
+				_lift_r2[code] = pow(c.cap_r + LIFT_MARGIN, 2.0)
 
 
 ## Bater de asas da tanajura mais perto (até BUZZ_DIST metros), de vez em

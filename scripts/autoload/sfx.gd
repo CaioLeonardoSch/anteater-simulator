@@ -4,13 +4,21 @@ extends Node
 
 const AUDIO_DIR := "res://assets/audio/"
 const POOL_SIZE := 14
+## A partir desta duração (segundos) o som é de recompensa ou de evento (rainha,
+## ninho limpo, tremor...) e nunca é cortado por outro.
+const LONG_SOUND := 0.85
+## O mesmo som pedido de novo antes disto (segundos) não toca: vários iguais no
+## mesmo quadro só somam volume.
+const SAME_SOUND_GAP := 0.05
 
 var _streams: Dictionary = {}
+## Na ordem em que tocaram: o primeiro é o mais antigo.
 var _pool: Array[AudioStreamPlayer] = []
-var _next := 0
 var _ambience: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _last_play: Dictionary = {}
+var _last_same: Dictionary = {}
+var _last_variant: Dictionary = {}
 var _quitting := false
 
 
@@ -19,11 +27,9 @@ func _ready() -> void:
 	_ensure_bus("SFX")
 	_ensure_bus("Ambience")
 	_ensure_bus("Music")
+	_ensure_limiter()
 	for i in POOL_SIZE:
-		var p := AudioStreamPlayer.new()
-		p.bus = "SFX"
-		add_child(p)
-		_pool.append(p)
+		_add_player()
 	_ambience = AudioStreamPlayer.new()
 	_ambience.bus = "Ambience"
 	add_child(_ambience)
@@ -43,6 +49,55 @@ func _ensure_bus(bus_name: String) -> void:
 	AudioServer.set_bus_send(idx, "Master")
 
 
+## Segura só os picos (vários sons altos juntos); abaixo do teto nada muda.
+func _ensure_limiter() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, limiter)
+
+
+func _add_player() -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = "SFX"
+	add_child(p)
+	_pool.append(p)
+	return p
+
+
+## Um tocador livre; sem livre, o mais antigo entre os de som curto. Se todos
+## estiverem com sons longos (raríssimo), entra mais um.
+func _pick_player() -> AudioStreamPlayer:
+	var picked: AudioStreamPlayer = null
+	for p in _pool:
+		if not p.playing:
+			picked = p
+			break
+		if picked == null and p.stream.get_length() < LONG_SOUND:
+			picked = p
+	if picked == null:
+		return _add_player()
+	_pool.erase(picked)
+	_pool.append(picked)
+	return picked
+
+
+## Sorteia de 1 a `variants` sem repetir a última deste som.
+func _pick_variant(sound: String, variants: int) -> int:
+	var last := int(_last_variant.get(sound, 0))
+	var v := 1
+	if last == 0 or variants == 1:
+		v = randi_range(1, variants)
+	else:
+		v = randi_range(1, variants - 1)
+		if v >= last:
+			v += 1
+	_last_variant[sound] = v
+	return v
+
+
 func _get_stream(sound: String) -> AudioStream:
 	if _streams.has(sound):
 		return _streams[sound]
@@ -50,6 +105,8 @@ func _get_stream(sound: String) -> AudioStream:
 	var stream: AudioStream = null
 	if ResourceLoader.exists(path):
 		stream = load(path)
+	elif OS.has_feature("editor"):
+		push_warning("Som não encontrado: " + path)
 	_streams[sound] = stream
 	return stream
 
@@ -62,15 +119,20 @@ func play(sound: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitte
 	var now := Time.get_ticks_msec() / 1000.0
 	if min_interval > 0.0 and now - float(_last_play.get(sound, -100.0)) < min_interval:
 		return
-	_last_play[sound] = now
 	var key := sound
 	if variants > 0:
-		key = "%s_%d" % [sound, randi_range(1, variants)]
+		key = "%s_%d" % [sound, _pick_variant(sound, variants)]
+	else:
+		# Em outro tom é outra nota: toca junto.
+		var same := "%s|%.2f" % [sound, pitch]
+		if now - float(_last_same.get(same, -100.0)) < SAME_SOUND_GAP:
+			return
+		_last_same[same] = now
+	_last_play[sound] = now
 	var stream := _get_stream(key)
 	if stream == null:
 		return
-	var p := _pool[_next]
-	_next = (_next + 1) % _pool.size()
+	var p := _pick_player()
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = maxf(0.05, pitch + randf_range(-pitch_jitter, pitch_jitter))

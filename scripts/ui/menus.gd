@@ -25,6 +25,7 @@ var _settings_controls: Dictionary = {}
 var _settings_pages: Array[Control] = []
 var _settings_tab_buttons: Array[Button] = []
 var _settings_note: Label
+var _settings_tab := 0
 ## Botões das teclas (ação -> botão) e a ação esperando uma tecla nova.
 var _key_buttons: Dictionary = {}
 var _rebinding := ""
@@ -373,7 +374,7 @@ func _build_settings() -> Control:
 	for f in Settings.FPS_LIMITS:
 		fps_names.append("Sem limite" if f == 0 else str(f))
 	_add_option(g, "max_fps", "Limite de FPS", fps_names, Settings.FPS_LIMITS)
-	_add_check(g, "show_perf", "Mostrar FPS e desempenho (F3)")
+	_add_check(g, "show_perf", "Mostrar FPS e desempenho")
 	# Gráficos
 	g = _settings_page(stack)
 	_add_option(g, "graphics_quality", "Qualidade", Settings.QUALITY_NAMES)
@@ -413,6 +414,7 @@ func _build_settings() -> Control:
 	v.add_child(back)
 	Settings.changed.connect(_sync_settings)
 	Settings.changed.connect(_sync_keys)
+	Prompts.changed.connect(_refresh_note)
 	s.visibility_changed.connect(_sync_settings)
 	_show_settings_tab(0)
 	return s
@@ -435,8 +437,8 @@ func _build_controls_page(stack: Control) -> void:
 	top.add_theme_constant_override("h_separation", 26)
 	top.add_theme_constant_override("v_separation", 8)
 	page.add_child(top)
-	_add_option(top, "run_toggle", "Correr", ["Segurar a tecla", "Apertar para ligar e desligar"], [false, true])
-	_add_option(top, "dig_toggle", "Cavar", ["Segurar a tecla", "Apertar uma vez"], [false, true])
+	_add_option(top, "run_toggle", "Correr", ["Segurar", "Apertar para ligar e desligar"], [false, true])
+	_add_option(top, "dig_toggle", "Cavar", ["Segurar", "Apertar uma vez"], [false, true])
 	var keys := GridContainer.new()
 	keys.columns = 4
 	keys.add_theme_constant_override("h_separation", 18)
@@ -521,13 +523,23 @@ func _show_settings_tab(i: int) -> void:
 	for k in _settings_pages.size():
 		_settings_pages[k].visible = k == i
 		_settings_tab_buttons[k].set_pressed_no_signal(k == i)
+	_settings_tab = i
+	_refresh_note()
+
+
+## A linha de ajuda da aba (no controle, sem os atalhos que só o teclado tem).
+func _refresh_note() -> void:
+	var keys_note := "Clique numa tecla e aperte a nova (Esc para cancelar)"
+	if Prompts.pad:
+		keys_note = "Teclas do teclado: escolha uma com %s e aperte a nova (%s para cancelar)" % [
+			Prompts.key("ui_accept"), Prompts.key("ui_cancel")]
 	_settings_note.text = [
-		"F11 ou Alt+Enter liga e desliga a tela cheia.",
+		"" if Prompts.pad else "F11 ou Alt+Enter: tela cheia. F3: FPS e desempenho.",
 		"",
 		"Dicas \"Poucas\": só o que dá para fazer perto de você. \"Todas\": também ensina os controles, cada um até você usar.",
-		"Clique numa tecla e aperte a nova (Esc para cancelar)",
+		keys_note,
 		"",
-	][i]
+	][_settings_tab]
 
 
 func _setting_label(grid: GridContainer, text: String) -> void:

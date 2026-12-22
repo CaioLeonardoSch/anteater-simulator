@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Settings="*res://scripts/autoload/settings.gd"
+Prompts="*res://scripts/autoload/prompts.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 DevTools="*res://scripts/autoload/dev_tools.gd"

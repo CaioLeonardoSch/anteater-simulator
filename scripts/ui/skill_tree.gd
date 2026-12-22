@@ -88,7 +88,7 @@ func _ready() -> void:
 	_respec = UiTheme.button("Redistribuir pontos", 280)
 	_respec.pressed.connect(_on_respec)
 	footer.add_child(_respec)
-	var back := UiTheme.button("Voltar ao jogo  [%s]" % Settings.key_label("skill_tree").to_upper(), 300)
+	var back := UiTheme.back_to_game_button()
 	back.pressed.connect(func(): closed.emit())
 	footer.add_child(back)
 	_build_tip()
@@ -97,6 +97,7 @@ func _ready() -> void:
 	GameState.upgrade_affordable.connect(func(_id): refresh())
 	GameState.ants_eaten_changed.connect(_on_eaten_changed)
 	GameState.skills_reset.connect(refresh)
+	Prompts.changed.connect(refresh)
 	GameState.bonus_earned.connect(func(_p): _on_eaten_changed(GameState.ants_eaten, 0))
 	_layout()
 	refresh()
@@ -288,7 +289,7 @@ func _show_tip(id: String) -> void:
 	if ranks > 1:
 		where += " · %d de %d" % [rank, ranks]
 	_tip_where.text = where
-	_tip_desc.text = u.desc
+	_tip_desc.text = Prompts.fill(u.desc)
 	for c in _tip_stats.get_children():
 		_tip_stats.remove_child(c)
 		c.queue_free()
@@ -314,7 +315,7 @@ func _show_tip(id: String) -> void:
 			text = "Bloqueado"
 		_:
 			if pts >= cost:
-				text = "%s\nClique para aprender" % price
+				text = "%s\n%s para aprender" % [price, Prompts.key("ui_accept") if Prompts.pad else "Clique"]
 				col = branch.color.lightened(0.3)
 			else:
 				text = "%s\nFaltam %d insetos" % [price, GameState.ants_needed(cost)]

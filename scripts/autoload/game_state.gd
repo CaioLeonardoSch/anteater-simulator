@@ -237,7 +237,7 @@ const UPGRADES := [
 	# Rastro (achar câmaras e formigueiros) e de Família (ver as formigas dele).
 	{"id": "faro_farejar", "branch": 3, "col": -1, "row": 0, "costs": [25], "unlock": 1, "requires": [],
 		"name": "Farejar",
-		"desc": "[Q] Fareje alguns insetos da câmara mais próxima"},
+		"desc": "[{sniff}] Fareje alguns insetos da câmara mais próxima"},
 	{"id": "faro_rastro_1", "branch": 3, "col": 0, "row": 1, "costs": [20], "unlock": 1, "requires": ["faro_farejar"],
 		"name": "Rastro nível 1",
 		"desc": "Fareje as câmaras do ninho mais próximo"},

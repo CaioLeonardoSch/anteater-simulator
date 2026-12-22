@@ -114,12 +114,14 @@ func setup(p, sw, col, w) -> void:
 	GameState.marco_reached.connect(_on_marco_reached)
 	GameState.collectible_found.connect(_on_collectible_found)
 	GameState.split_reached.connect(_on_split)
-	Settings.changed.connect(_refresh_keys)
+	Prompts.changed.connect(_refresh_keys)
 	_on_eaten_changed(GameState.ants_eaten, 0)
 	_refresh_points()
 
 
 var _badge_key: PanelContainer
+## O texto do aviso grande, com as teclas ainda como {ação}.
+var _big_text := ""
 
 
 func _ready() -> void:
@@ -261,18 +263,22 @@ func _build_counter() -> void:
 	_badge_count = UiTheme.display_label("", 18, UiTheme.PALE)
 	_badge_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(_badge_count)
-	_badge_key = _key_chip(Settings.key_label("skill_tree"))
+	_badge_key = _key_chip(Prompts.key("skill_tree"))
 	h.add_child(_badge_key)
 
 
-## As teclas mudaram nas configurações: atualiza os nomes nos botões e no selo.
+## Mudaram as teclas ou o aparelho (teclado ou controle): atualiza os nomes nos
+## botões, no selo, no aviso grande e nas dicas.
 func _refresh_keys() -> void:
 	for a in _abilities:
 		if a.has_meta("action"):
-			a.key_text = Settings.key_label(a.get_meta("action"))
+			a.key_text = Prompts.key(a.get_meta("action"))
 			a.queue_redraw()
 	if _badge_key and _badge_key.get_child_count() > 0:
-		(_badge_key.get_child(0) as Label).text = Settings.key_label("skill_tree")
+		(_badge_key.get_child(0) as Label).text = Prompts.key("skill_tree")
+	_big_sub.text = Prompts.fill(_big_text)
+	_hint.queue_redraw()
+	_tutorial.queue_redraw()
 
 
 ## Tecla num quadradinho com borda dourada (TAB, E...).
@@ -351,16 +357,16 @@ func _build_abilities() -> void:
 	_place(row, Control.PRESET_CENTER_BOTTOM, Vector2(-330, -128), Vector2(660, 112))
 	var b: Array = GameState.BRANCHES
 	var defs := [
-		{"key": Settings.key_label("lick"), "action": "lick", "name": "Lamber", "kind": "lick", "glyph": "tongue", "tint": b[0].color, "primary": true},
-		{"key": Settings.key_label("lick"), "action": "lick", "name": "Olheiro", "kind": "olheiro", "glyph": "swirl", "tint": b[0].color, "primary": false},
-		{"key": Settings.key_label("dig"), "action": "dig", "name": "Cavar", "kind": "dig", "glyph": "claws", "tint": b[1].color, "primary": false},
-		{"key": Settings.key_label("sniff"), "action": "sniff", "name": "Farejar", "kind": "sniff", "glyph": "nose", "tint": b[3].color, "primary": false},
-		{"key": Settings.key_label("tremor"), "action": "tremor", "name": "Tremor", "kind": "tremor", "glyph": "burst", "tint": b[1].color, "primary": false},
+		{"action": "lick", "name": "Lamber", "kind": "lick", "glyph": "tongue", "tint": b[0].color, "primary": true},
+		{"action": "lick", "name": "Olheiro", "kind": "olheiro", "glyph": "swirl", "tint": b[0].color, "primary": false},
+		{"action": "dig", "name": "Cavar", "kind": "dig", "glyph": "claws", "tint": b[1].color, "primary": false},
+		{"action": "sniff", "name": "Farejar", "kind": "sniff", "glyph": "nose", "tint": b[3].color, "primary": false},
+		{"action": "tremor", "name": "Tremor", "kind": "tremor", "glyph": "burst", "tint": b[1].color, "primary": false},
 	]
 	for d in defs:
 		var a := AbilityIcon.new()
 		a.kind = d.kind
-		a.key_text = d.key
+		a.key_text = Prompts.key(d.action)
 		a.set_meta("action", d.action)
 		a.name_text = d.name
 		a.glyph = d.glyph
@@ -572,8 +578,8 @@ func _on_marco_reached(_index: int) -> void:
 	if gifts.is_empty():
 		return
 	var id: String = gifts[0]
-	var key := Settings.key_label("sniff" if id == "faro_farejar" else "dig").to_upper()
-	big_note("", "Você desbloqueou a habilidade %s [%s]" % [GameState.get_upgrade(id).name, key],
+	big_note("", "Você desbloqueou a habilidade %s [{%s}]" % [GameState.get_upgrade(id).name,
+		"sniff" if id == "faro_farejar" else "dig"],
 		6.0, "nose" if id == "faro_farejar" else "claws")
 	Sfx.play("point", -2.0)
 
@@ -674,7 +680,7 @@ func _context_hint() -> Array:
 			return _locked(GameState.dig_skill_for(dc.size_class))
 		if player.dig_cd > 0.0:
 			return [{"icon": "clock", "col": UiTheme.GOLD}, {"num": "%d s" % int(ceil(player.dig_cd))}]
-		return [{"key": Settings.key_label("dig")}, {"text": "Desmanchar o monte" if dc.royal else "Abrir câmara"}]
+		return [{"action": "dig"}, {"text": "Desmanchar o monte" if dc.royal else "Abrir câmara"}]
 	var p2 := Vector2(player.global_position.x, player.global_position.z)
 	# Tronco caído na saída para a área 2.
 	if not world.exit_open and world.near_exit(p2, 4.5):
@@ -682,7 +688,7 @@ func _context_hint() -> Array:
 			return [{"icon": "lock", "col": UiTheme.MUTED}]
 		if not GameState.can_dig():
 			return _locked("garras_cavar")
-		return [{"key": Settings.key_label("dig")}, {"text": "Quebrar o tronco"}]
+		return [{"action": "dig"}, {"text": "Quebrar o tronco"}]
 	# Câmara aberta por perto: quantas formigas faltam (e a rainha protegida).
 	for n in world.nests:
 		var ci: int = n.open_chamber_near(p2, 3.0)
@@ -709,9 +715,9 @@ func _closed_on_mound(nest) -> int:
 func _tutorial_hint() -> Array:
 	var parts: Array = []
 	if GameState.can_run() and not Settings.hint_learned("run"):
-		parts += [{"key": Settings.key_label("run")}, {"text": "Correr"}, {"gap": 16.0}]
+		parts += [{"action": "run"}, {"text": "Correr"}, {"gap": 16.0}]
 	if not Settings.hint_learned("map"):
-		parts += [{"key": Settings.key_label("skill_tree")}, {"text": "Caderno"}, {"gap": 16.0}]
+		parts += [{"action": "skill_tree"}, {"text": "Caderno"}, {"gap": 16.0}]
 	if not parts.is_empty():
 		parts.pop_back()
 	return parts
@@ -750,7 +756,7 @@ func _maybe_help() -> void:
 
 func _on_lick_blocked_running() -> void:
 	if Settings.hints_level < 2:
-		_flash_hint([{"key": Settings.key_label("run"), "col": UiTheme.TERRACOTTA}, {"text": "Solte para lamber"}], 2.5)
+		_flash_hint([{"action": "run", "col": UiTheme.TERRACOTTA}, {"text": "Solte para lamber"}], 2.5)
 
 
 ## A rainha ainda está protegida: a dica com a coroa pisca.
@@ -789,11 +795,12 @@ func show_saved(ok: bool = true) -> void:
 
 
 ## Aviso grande (só no fim da clareira). `icon` é um ícone de Glyphs antes do
-## texto de baixo (por exemplo, "log").
+## texto de baixo (por exemplo, "log"). Em `sub`, "{dig}" vira a tecla de Cavar.
 func big_note(title: String, sub: String = "", duration: float = 3.5, icon: String = "") -> void:
 	_big_note.text = title
 	_big_title_row.visible = title != ""
-	_big_sub.text = sub
+	_big_text = sub
+	_big_sub.text = Prompts.fill(sub)
 	_big_icon.kind = icon
 	_big_icon.visible = icon != ""
 	_big_icon.queue_redraw()
@@ -1130,7 +1137,7 @@ class CardStack extends Control:
 
 
 ## Dica curta: teclas em quadradinhos, poucas palavras, ícones e números, numa
-## linha centralizada. Partes: {"key"}, {"text"}, {"num"}, {"icon", "col"}, {"gap"}.
+## linha centralizada. Partes: {"action"} (mostra a tecla dela), {"text"}, {"num"}, {"icon", "col"}, {"gap"}.
 class HintRow extends Control:
 	const UT := preload("res://scripts/ui/ui_theme.gd")
 	const Glyphs := preload("res://scripts/ui/glyphs.gd")
@@ -1163,8 +1170,8 @@ class HintRow extends Control:
 			queue_redraw()
 
 	func _measure(p: Dictionary) -> float:
-		if p.has("key"):
-			return UT.display_bold_font().get_string_size(p.key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 12.0
+		if p.has("action"):
+			return UT.display_bold_font().get_string_size(Prompts.key(p.action), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 12.0
 		if p.has("text"):
 			return UT.semi_font().get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		if p.has("num"):
@@ -1192,13 +1199,13 @@ class HintRow extends Control:
 		var cy := size.y * 0.5
 		for p in _parts:
 			var w := _measure(p)
-			if p.has("key"):
+			if p.has("action"):
 				var col: Color = p.get("col", UT.GOLD)
 				var f: Font = UT.display_bold_font()
 				var r := Rect2(Vector2(x, cy - 10.5), Vector2(w, 21.0))
 				draw_rect(r, Color(0.04, 0.028, 0.024, 0.82))
 				draw_rect(r.grow(-0.5), Color(col, 0.85), false, 1.0)
-				draw_string(f, Vector2(x + 6.0, _baseline(f, 14, cy)), p.key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+				draw_string(f, Vector2(x + 6.0, _baseline(f, 14, cy)), Prompts.key(p.action), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 			elif p.has("text"):
 				var f: Font = UT.semi_font()
 				_shadowed(f, Vector2(x, _baseline(f, 17, cy)), p.text, 17, p.get("col", UT.CREAM))

@@ -48,7 +48,7 @@ func _ready() -> void:
 	footer.offset_top = -86
 	footer.offset_bottom = -26
 	add_child(footer)
-	var back := UiTheme.button("Voltar ao jogo  [%s]" % Settings.key_label("skill_tree").to_upper(), 300)
+	var back := UiTheme.back_to_game_button()
 	back.pressed.connect(func(): closed.emit())
 	footer.add_child(back)
 	GameState.collectible_found.connect(func(_id): refresh())

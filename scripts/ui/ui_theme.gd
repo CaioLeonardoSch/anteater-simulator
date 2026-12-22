@@ -298,6 +298,17 @@ static func button(text: String, min_width: float = 320.0) -> Button:
 	return b
 
 
+## "Voltar ao jogo", com a tecla do Caderno (no controle, o B).
+static func back_to_game_button() -> Button:
+	var b := button("", 300)
+	var refresh := func():
+		b.text = "Voltar ao jogo  [%s]" % Prompts.key("ui_cancel" if Prompts.pad else "skill_tree").to_upper()
+	Prompts.changed.connect(refresh)
+	b.tree_exiting.connect(func(): Prompts.changed.disconnect(refresh))
+	refresh.call()
+	return b
+
+
 ## O mesmo som do mouse em cima, quando o controle ou o teclado escolhe `c`.
 ## O clique do mouse também dá o foco, mas já tem o som dele.
 static func focus_sound(c: Control, volume_db: float = -14.0) -> void:

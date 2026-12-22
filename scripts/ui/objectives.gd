@@ -87,7 +87,7 @@ func setup(p, w, col, comp) -> void:
 	compass = comp
 	GameState.run_reset.connect(_restart)
 	GameState.marco_reached.connect(_on_marco)
-	Settings.changed.connect(_refresh_text)
+	Prompts.changed.connect(_refresh_text)
 	_restart()
 
 
@@ -211,7 +211,7 @@ func _refresh_text() -> void:
 		return
 	if _done_time <= 0.0:
 		_text.text = _describe(_step)
-	_key_label.text = Settings.key_label("objective")
+	_key_label.text = Prompts.key("objective")
 	_key.visible = _target != Vector3.INF and _markers_on()
 	var p := _progress(_step)
 	_bar.get_parent().visible = p.y > 0
@@ -231,19 +231,24 @@ static func _n(v: int) -> String:
 
 
 func _describe(id: String) -> String:
-	var tree := Settings.key_label("open_skills")
+	var tree := Prompts.key("open_skills")
+	if Prompts.pad:
+		# No controle não há um botão só da árvore: abre o Caderno e troca de aba.
+		tree = "%s e depois %s" % [Prompts.key("skill_tree"), Prompts.button(JOY_BUTTON_RIGHT_SHOULDER)]
 	match id:
 		"move":
+			if Prompts.pad:
+				return "Ande com o %s" % Prompts.key("move_forward").to_lower()
 			return "Ande com %s" % Settings.move_keys_label()
 		"lick":
-			return "Use a língua para comer um inseto (%s)" % Settings.key_label("lick")
+			return "Use a língua para comer um inseto (%s)" % Prompts.key("lick")
 		"eat50":
 			return "Coma %d insetos" % EAT_GOAL
 		"learn":
 			return "Abra a árvore (%s) e aprenda a Lambida Rápida" % tree
 		"dig":
 			if GameState.can_dig():
-				return "Abra uma câmara (%s)" % Settings.key_label("dig")
+				return "Abra uma câmara (%s)" % Prompts.key("dig")
 			return "Aprenda Cavar na árvore (%s) e abra uma câmara" % tree
 		"nest":
 			return "Limpe um ninho"
@@ -254,7 +259,7 @@ func _describe(id: String) -> String:
 		"queen":
 			return "Desmanche o ninho da rainha"
 		"exit":
-			return "Quebre o tronco da saída (%s)" % Settings.key_label("dig")
+			return "Quebre o tronco da saída (%s)" % Prompts.key("dig")
 	return ""
 
 

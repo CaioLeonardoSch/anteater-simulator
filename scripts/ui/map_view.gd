@@ -127,6 +127,7 @@ func _ready() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_port.add_child(_overlay)
 	resized.connect(_layout)
+	Prompts.changed.connect(queue_redraw)
 	_layout()
 
 
@@ -388,7 +389,14 @@ func take_shot() -> void:
 
 
 func _back_rect() -> Rect2:
-	return Rect2(Vector2(port.end.x - 112.0, port.end.y + 18.0), Vector2(112, 30))
+	var w := _key_width(_back_key()) + 8.0 \
+			+ UiTheme.semi_font().get_string_size("Voltar", HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	return Rect2(Vector2(port.end.x - w, port.end.y + 18.0), Vector2(w, 30))
+
+
+## Largura do chip de uma tecla.
+func _key_width(key: String) -> float:
+	return UiTheme.display_bold_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16.0
 
 
 ## Fundo, moldura do mapa, a legenda (à direita) e as teclas embaixo.
@@ -403,17 +411,25 @@ func _draw() -> void:
 	_legend(Vector2(port.end.x + MARGIN, port.position.y + 4.0))
 	# Teclas: zoom e mover, à esquerda; voltar, à direita.
 	var y := port.end.y + 18.0
-	var x := _key(Vector2(port.position.x, y), "Roda", "zoom")
-	x = _key(Vector2(x + 18.0, y), "Arrastar", "mover")
-	_key(Vector2(x + 18.0, y), "Botão direito", "marcar")
-	_key(_back_rect().position, "Tab", "Voltar")
+	var keys := [["Roda", "zoom"], ["Arrastar", "mover"], ["Botão direito", "marcar"]]
+	if Prompts.pad:
+		keys = [["Analógico direito", "zoom"], ["Analógico esquerdo", "mover"],
+			[Prompts.button(JOY_BUTTON_Y), "marcar o meio"]]
+	var x := port.position.x - 18.0
+	for k in keys:
+		x = _key(Vector2(x + 18.0, y), k[0], k[1])
+	_key(_back_rect().position, _back_key(), "Voltar")
+
+
+func _back_key() -> String:
+	return Prompts.key("ui_cancel" if Prompts.pad else "skill_tree")
 
 
 ## Uma tecla (chip dourado) e o que ela faz. Retorna onde o texto termina.
 func _key(at: Vector2, key: String, what: String) -> float:
 	var gold := UiTheme.GOLD
 	var kf: Font = UiTheme.display_bold_font()
-	var kw := kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16.0
+	var kw := _key_width(key)
 	var kr := Rect2(at + Vector2(0, 4), Vector2(kw, 22))
 	draw_rect(kr, Color(0.04, 0.028, 0.024, 0.85))
 	draw_rect(kr.grow(-0.5), Color(gold, 0.85), false, 1.0)

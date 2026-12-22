@@ -21,6 +21,8 @@ var tree: SkillTree
 var collection: CollectionView
 var page := MAP
 var _tabs: Array[Button] = []
+var _key_prev: Label
+var _key_next: Label
 
 
 func _ready() -> void:
@@ -46,7 +48,7 @@ func _ready() -> void:
 	bar.offset_top = 18
 	bar.offset_bottom = 70
 	add_child(bar)
-	bar.add_child(_key_chip("Q"))
+	_key_prev = _key_chip(bar)
 	for i in NAMES.size():
 		var b := Button.new()
 		b.text = NAMES[i]
@@ -56,14 +58,22 @@ func _ready() -> void:
 		b.pressed.connect(show_page.bind(i))
 		bar.add_child(b)
 		_tabs.append(b)
-	bar.add_child(_key_chip("E"))
+	_key_next = _key_chip(bar)
+	Prompts.changed.connect(_refresh_keys)
+	_refresh_keys()
 
 
 func setup(player, world, colony, exploration) -> void:
 	map_view.setup(player, world, colony, exploration)
 
 
-func _key_chip(text: String) -> PanelContainer:
+## As teclas de trocar de aba (Q e E são fixas; veja _input).
+func _refresh_keys() -> void:
+	_key_prev.text = Prompts.button(JOY_BUTTON_LEFT_SHOULDER) if Prompts.pad else "Q"
+	_key_next.text = Prompts.button(JOY_BUTTON_RIGHT_SHOULDER) if Prompts.pad else "E"
+
+
+func _key_chip(bar: Control) -> Label:
 	var chip := PanelContainer.new()
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.03, 0.02, 0.018, 0.9)
@@ -74,10 +84,11 @@ func _key_chip(text: String) -> PanelContainer:
 	box.content_margin_bottom = 1
 	chip.add_theme_stylebox_override("panel", box)
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := UiTheme.display_label(text, 15, Color(UiTheme.GOLD, 0.85))
+	var l := UiTheme.display_label("", 15, Color(UiTheme.GOLD, 0.85))
 	l.add_theme_font_override("font", UiTheme.display_bold_font())
 	chip.add_child(l)
-	return chip
+	bar.add_child(chip)
+	return l
 
 
 ## `focus_skill`: abre a aba de habilidades já mostrando essa.

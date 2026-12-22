@@ -38,9 +38,9 @@ e depois, e o Caio joga e aprova antes do próximo.
 
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
-| 13 | **Pisca ao ser mirada ou espantada:** muda de tom (até 24%), de pose, e perde o brilho do faro | Levar o tom, a pose, o brilho e o lado da trilha junto | `ant_swarm.gd:516` | P | código |
-| 14 | **Moradoras enterradas na borda** das câmaras abertas do campo (borda de 10 cm, formiga de 5 cm) | Somar a borda à altura delas | `ant_swarm.gd:211` | M | código |
-| 15 | **Formiga na árvore despenca** até 1,4 m num passo, ou se solta da casca ao ser mirada | Queda de 0,25 s; manter a inclinação do tronco | `ant_swarm.gd:703` | M | código |
+| 13 | **Feito** (22/12; falta ver na tela). **Pisca ao ser mirada ou espantada:** muda de tom (até 24%), de pose, e perde o brilho do faro | Levar o tom, a pose, o brilho e o lado da trilha junto | `ant_swarm.gd:516` | P | código |
+| 14 | **Feito** (22/12; falta ver na tela). **Moradoras enterradas na borda** das câmaras abertas do campo (borda de 10 cm, formiga de 5 cm) | Somar a borda à altura delas | `ant_swarm.gd:211` | M | código |
+| 15 | **Feito** (22/12; falta ver na tela). **Formiga na árvore despenca** até 1,4 m num passo, ou se solta da casca ao ser mirada | Queda de 0,25 s; manter a inclinação do tronco | `ant_swarm.gd:703` | M | código |
 | 16 | **Patas patinando:** o pé escorrega uns 2/3 do caminho | Perna mais aberta e passo no ritmo da velocidade real | `ant_anim.gdshaderinc`, `ant_swarm.gd` | P | ver |
 | 17 | **Voltando para casa atravessam árvore e arbusto** | Contornar, sem prender as que têm a trilha dentro do arbusto | `ant_swarm.gd:735-790` | M | código |
 

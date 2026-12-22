@@ -854,3 +854,4 @@ acertar a duração com testes.
 | 22/12/2026 | Clique com a língua ocupada | O clique valia 0,3 s e se perdia | Um clique fica guardado até a língua ficar livre; o ritmo máximo é o mesmo |
 | 22/12/2026 | Menus no controle | Nenhum botão confirmava nem voltava | A confirma e B volta (posições do Xbox) em todos os menus |
 | 22/12/2026 | Sons juntos | Rodízio de 14 tocadores: as mastigadas cortavam os sons de recompensa | Som longo nunca é cortado; o mesmo som não se empilha; o volume geral tem um teto |
+| 22/12/2026 | Formigas vistas de perto | Mudavam de tom e de pose ao fugir ou entrar na mira; na árvore, caíam até o chão num passo só; na borda da câmara aberta, andavam enterradas | Tom, passo e brilho do faro seguem com ela; da árvore, cai em 0,25 s; sobem na borda de terra |

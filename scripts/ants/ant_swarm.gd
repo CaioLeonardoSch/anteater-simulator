@@ -164,6 +164,13 @@ var _bark := PackedVector3Array()
 var _bark_fwd := PackedVector3Array()
 ## Caindo: de que altura acima do chão ela saiu (m) e quanto falta (1 a 0).
 var _drop := PackedVector2Array()
+## Onde cada uma estava no passo anterior da física: o desenho fica entre ele e
+## o atual (veja _process), liso em monitores de mais de 60 Hz. `pos` é sempre a
+## posição de verdade.
+var _from_pos := PackedVector3Array()
+var _from_yaw := PackedFloat32Array()
+var _from_gait := PackedFloat32Array()
+var _from_pitch := PackedFloat32Array()
 ## Muda a cada vez que o chão muda (veja ground_changed).
 var _ground_ver := 0
 ## Terra em volta de cada câmara do campo aberta, pelo código dela: a forma
@@ -278,6 +285,9 @@ func setup(w, col) -> void:
 	_bark.resize(CAPACITY)
 	_bark_fwd.resize(CAPACITY)
 	_drop.resize(CAPACITY)
+	_keep_step()
+	# Desenha depois do campo: a da mira usa o relógio dele, já deste quadro.
+	process_priority = 1
 	ground_changed()
 	_free.resize(CAPACITY)
 	for i in CAPACITY:
@@ -373,6 +383,7 @@ func spawn(ant_kind: int, trail_index: int, at_s: float, direction: float, lat: 
 	var t = trails[trail_index]
 	var p2: Vector2 = t.point_at(at_s) + t.side_at(at_s) * lat
 	pos[i] = Vector3(p2.x, _surface(p2.x, p2.y), p2.y)
+	_snap(i)
 	return i
 
 
@@ -414,6 +425,7 @@ func spawn_resident(ant_kind: int, home_code: int, center: Vector2, radius: floa
 		pos[i] = Vector3(hole.x, hole.y - HOLE_SINK, hole.z)
 		yaw[i] = atan2(-out.x, -out.y)
 		pitch[i] = DIVE_PITCH
+	_snap(i)
 	return i
 
 
@@ -585,6 +597,7 @@ func take_from_field(ci: int, fi: int, m: int) -> int:
 		anchor[i] = Vector3(ch.home.x, 0.0, ch.home.y)
 	if m == Mode.GHOST:
 		timer[i] = GHOST_TIME
+	_snap(i)
 	return i
 
 
@@ -601,6 +614,35 @@ func _back_to_field(i: int, rejoin: bool) -> void:
 		field.unhide(ci, fi)
 	field.highlight(ci, fi, highlight[i])
 	despawn(i)
+
+
+## Guarda onde todas estão, antes de um passo da física.
+func _keep_step() -> void:
+	_from_pos = pos.duplicate()
+	_from_yaw = yaw.duplicate()
+	_from_gait = gait.duplicate()
+	_from_pitch = pitch.duplicate()
+
+
+## A formiga i apareceu (ou mudou de lugar de uma vez): não desliza até aqui.
+func _snap(i: int) -> void:
+	_from_pos[i] = pos[i]
+	_from_yaw[i] = yaw[i]
+	_from_gait[i] = gait[i]
+	_from_pitch[i] = pitch[i]
+
+
+## A da mira vai deixar o caminho de campo: sai de onde foi desenhada por
+## último, e não de onde estava no passo anterior.
+func _leave_ghost(i: int) -> void:
+	var st: Vector4 = field.ant_state(field.chunks[origin_chunk[i]], origin_idx[i], true)
+	if st.w == INF:
+		return
+	_follow_bark(i)
+	pos[i] = Vector3(st.x, st.y, st.z)
+	yaw[i] = st.w
+	gait[i] = field.gait_of(origin_chunk[i], origin_idx[i])
+	_snap(i)
 
 
 ## Guarda como a formiga i fica no tronco (logo depois de field.ant_state dela).
@@ -634,6 +676,7 @@ func _physics_process(delta: float) -> void:
 	if world == null:
 		return
 	_time += delta
+	_keep_step()
 	var tp2 := Vector2(threat_pos.x, threat_pos.z)
 	var flee_r2 := flee_radius * flee_radius
 	var lod_r2 := CHAMBER_SIM_LOD_DIST * CHAMBER_SIM_LOD_DIST
@@ -741,6 +784,8 @@ func scare(at: Vector3, radius: float) -> void:
 
 
 func _start_flee(i: int, from: Vector2, speed_mult: float = 1.0) -> void:
+	if mode[i] == Mode.GHOST:
+		_leave_ghost(i)
 	var p2 := Vector2(pos[i].x, pos[i].z)
 	var away := (p2 - from)
 	if away.length_squared() < 0.0001:
@@ -992,6 +1037,7 @@ func disperse(i: int, center: Vector2, instant: bool = false, radius: float = WA
 	if instant:
 		var spot := center + Vector2.RIGHT.rotated(randf() * TAU) * radius * sqrt(randf())
 		pos[i] = Vector3(spot.x, _home_surface(i, spot.x, spot.y), spot.y)
+		_snap(i)
 		mode[i] = Mode.CHAMBER
 
 
@@ -1163,6 +1209,8 @@ func stun_radius(center: Vector3, radius: float, duration: float) -> int:
 		var dx := pos[i].x - center.x
 		var dz := pos[i].z - center.z
 		if dx * dx + dz * dz <= r2:
+			if mode[i] == Mode.GHOST:
+				_leave_ghost(i)
 			mode[i] = Mode.STUNNED
 			timer[i] = duration * randf_range(0.9, 1.15)
 			pitch[i] = 0.0
@@ -1443,9 +1491,10 @@ func _ground_basis(p: Vector3, a: float, i: int = -1, d2: float = 0.0) -> Basis:
 
 
 ## No tronco: o "para cima" é o "para fora" dele e o corpo aponta para onde ela
-## sobe ou desce, como no shader. Caindo, volta aos poucos para o do chão (`b`).
-func _bark_basis(i: int, b: Basis) -> Basis:
-	var k := 1.0 if mode[i] == Mode.GHOST else _drop[i].y
+## sobe ou desce, como no shader. Caindo, volta aos poucos para o do chão (`b`);
+## `late` = quanto o desenho está atrás da física (s).
+func _bark_basis(i: int, b: Basis, late: float) -> Basis:
+	var k := 1.0 if mode[i] == Mode.GHOST else minf(_drop[i].y + late / DROP_TIME, 1.0)
 	var side := _bark[i]
 	var up := b.y.lerp(Vector3(side.x, 0.0, side.z), side.y * k).normalized()
 	var fwd := (-b.z).lerp(_bark_fwd[i], k)
@@ -1522,6 +1571,10 @@ func _process(delta: float) -> void:
 	var chamber_far2 := CHAMBER_DRAW_DIST * CHAMBER_DRAW_DIST
 	var buzz_d2 := BUZZ_DIST * BUZZ_DIST
 	var buzz_at := Vector3.INF
+	# O desenho fica entre os dois últimos passos da física (como a câmera).
+	var f := Engine.get_physics_interpolation_fraction()
+	var late := (1.0 - f) / Engine.physics_ticks_per_second * Engine.time_scale
+	var now := _time - late
 	for i in _top:
 		if alive[i] == 0:
 			continue
@@ -1530,8 +1583,25 @@ func _process(delta: float) -> void:
 		if kind[i] == TANAJURA and d2 < buzz_d2:
 			buzz_d2 = d2
 			buzz_at = p
-		if d2 > far2 or (d2 > chamber_far2 and mode[i] == Mode.CHAMBER):
+		var m := mode[i]
+		if d2 > far2 or (d2 > chamber_far2 and m == Mode.CHAMBER):
 			continue
+		var a := yaw[i]
+		var g := gait[i]
+		if m == Mode.GHOST:
+			# Na mira: onde o campo a desenharia neste quadro.
+			var st: Vector4 = field.ant_state(field.chunks[origin_chunk[i]], origin_idx[i], true)
+			if st.w == INF:
+				continue
+			_follow_bark(i)
+			p = Vector3(st.x, st.y, st.z)
+			a = st.w
+			g = field.gait_of(origin_chunk[i], origin_idx[i])
+		elif m != Mode.STUCK:
+			# (A presa na língua já é posta no lugar a cada quadro.)
+			p = _from_pos[i].lerp(p, f)
+			a = lerp_angle(_from_yaw[i], a, f)
+			g = lerpf(_from_gait[i], g, f)
 		var k := kind[i]
 		var layer := 0
 		if k == QUEEN:
@@ -1549,19 +1619,18 @@ func _process(delta: float) -> void:
 			continue
 		_counts[layer] = slot + 1
 		var size: float = SIZE[k] * (0.92 + rnd[i] * 0.16) * shrink[i]
-		var basis := Basis(Vector3.UP, yaw[i])
+		var basis := Basis(Vector3.UP, a)
 		var state := 0.0
 		var origin := p
-		var m := mode[i]
 		if k == WORKER and d2 < tilt2 and m != Mode.STUCK:
-			basis = _ground_basis(p, yaw[i], i, d2)
+			basis = _ground_basis(p, a, i, d2)
 			if _bark[i].y > 0.0:
-				basis = _bark_basis(i, basis)
+				basis = _bark_basis(i, basis, late)
 		if m == Mode.ENTER or m == Mode.EMERGE:
 			# Mergulhando no buraco (cabeça para baixo) ou saindo dele (para cima).
-			basis = basis * Basis(Vector3.RIGHT, pitch[i])
+			basis = basis * Basis(Vector3.RIGHT, lerpf(_from_pitch[i], pitch[i], f))
 		if k == QUEEN:
-			size *= 1.0 + sin(_time * 2.0 + rnd[i] * 6.0) * 0.03
+			size *= 1.0 + sin(now * 2.0 + rnd[i] * 6.0) * 0.03
 		if m == Mode.STUNNED:
 			state = 1.0
 			basis = basis * Basis(Vector3.FORWARD, PI)
@@ -1574,7 +1643,7 @@ func _process(delta: float) -> void:
 		var tint := tone[i]
 		var hl := clampf(highlight[i], 0.0, 1.0)
 		if k == QUEEN:
-			hl = maxf(hl, 0.45 + sin(_time * 3.0) * 0.15)
+			hl = maxf(hl, 0.45 + sin(now * 3.0) * 0.15)
 		var buf := _buf[layer]
 		var o := slot * STRIDE
 		buf[o] = basis.x.x
@@ -1593,7 +1662,7 @@ func _process(delta: float) -> void:
 		buf[o + 13] = tint
 		buf[o + 14] = tint
 		buf[o + 15] = 0.5 if i == aim_target else 1.0
-		buf[o + 16] = gait[i]
+		buf[o + 16] = g
 		buf[o + 17] = hl
 		buf[o + 18] = state + 4.0 * seed_of[i]
 		buf[o + 19] = float(carry[i])

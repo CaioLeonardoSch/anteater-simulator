@@ -20,12 +20,27 @@ const LICK_PAUSE := 1.6
 ## médios, muitos) e em que volume. No máximo um toque destes a cada SNAPS_GAP segundos.
 const SNAPS := {28: ["snaps_c", 0.0], 14: ["snaps_b", -2.0], 6: ["snaps_a", -5.0]}
 const SNAPS_GAP := 0.5
+## O que toca solto, em ordem sorteada, com uma pausa sorteada (segundos) entre
+## um e outro: assim nada se repete em volta fixa. `soft` é até quanto (dB) um
+## toque sai mais baixo que o normal, e `pitch` quanto o tom varia.
+const LOOSE := {
+	"music": {"count": 4, "gap": Vector2(10.0, 25.0), "soft": 0.0, "pitch": 0.0},
+	"bird": {"count": 5, "gap": Vector2(4.0, 14.0), "soft": 6.0, "pitch": 0.06},
+	"cicada": {"count": 3, "gap": Vector2(6.0, 20.0), "soft": 4.0, "pitch": 0.05},
+}
+const AMBIENCE_DB := -6.0
+const MUSIC_DB := -9.0
 
 var _streams: Dictionary = {}
 ## Na ordem em que tocaram: o primeiro é o mais antigo.
 var _pool: Array[AudioStreamPlayer] = []
 var _ambience: AudioStreamPlayer
 var _music: AudioStreamPlayer
+var _birds: AudioStreamPlayer
+var _cicadas: AudioStreamPlayer
+## As pausas dos sons soltos e o que falta tocar de cada um, já embaralhado.
+var _timers: Dictionary = {}
+var _bags: Dictionary = {}
 var _last_play: Dictionary = {}
 var _last_same: Dictionary = {}
 var _last_variant: Dictionary = {}
@@ -46,9 +61,9 @@ func _ready() -> void:
 	_ambience = AudioStreamPlayer.new()
 	_ambience.bus = "Ambience"
 	add_child(_ambience)
-	_music = AudioStreamPlayer.new()
-	_music.bus = "Music"
-	add_child(_music)
+	_music = _add_loose("music", "Music")
+	_birds = _add_loose("bird", "Ambience")
+	_cicadas = _add_loose("cicada", "Ambience")
 	Settings.apply_audio()
 	get_tree().auto_accept_quit = false
 
@@ -190,18 +205,66 @@ func start_ambience() -> void:
 		return
 	_make_loop(s)
 	_ambience.stream = s
-	_ambience.volume_db = -6.0
+	_ambience.volume_db = AMBIENCE_DB
 	_ambience.play()
+	_wait_loose("bird")
+	_wait_loose("cicada")
 
 
 func start_music() -> void:
-	var s := _get_stream("music_violao")
-	if s == null or (_music.playing and _music.stream == s):
+	if _music.playing or not _timers.music.is_stopped():
 		return
-	_make_loop(s)
-	_music.stream = s
-	_music.volume_db = -9.0
-	_music.play()
+	_music.volume_db = MUSIC_DB
+	# O primeiro trecho é sempre o mesmo: o tema do jogo.
+	var bag: Array = range(2, LOOSE.music.count + 1)
+	bag.shuffle()
+	bag.append(1)
+	_bags.music = bag
+	_play_loose("music", _music)
+
+
+## Tocador de sons soltos: quando um acaba, espera a pausa e toca outro.
+func _add_loose(kind: String, bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = bus
+	add_child(p)
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.ignore_time_scale = true
+	add_child(timer)
+	_timers[kind] = timer
+	p.finished.connect(_wait_loose.bind(kind))
+	timer.timeout.connect(_play_loose.bind(kind, p))
+	return p
+
+
+func _wait_loose(kind: String) -> void:
+	if not _quitting:
+		var gap: Vector2 = LOOSE[kind].gap
+		_timers[kind].start(randf_range(gap.x, gap.y))
+
+
+func _play_loose(kind: String, p: AudioStreamPlayer) -> void:
+	if _quitting:
+		return
+	var bag: Array = _bags.get(kind, [])
+	if bag.is_empty():
+		# Todos tocam antes de algum voltar, e nunca o mesmo duas vezes seguidas.
+		bag = range(1, LOOSE[kind].count + 1)
+		bag.shuffle()
+		if bag.back() == _last_variant.get(kind, 0):
+			bag.reverse()
+		_bags[kind] = bag
+	var v: int = bag.pop_back()
+	_last_variant[kind] = v
+	p.stream = _get_stream("%s_%d" % [kind, v])
+	if p.stream == null:
+		return
+	# O volume da música é de set_music_duck.
+	if p != _music:
+		p.volume_db = AMBIENCE_DB - randf_range(0.0, LOOSE[kind].soft)
+	p.pitch_scale = 1.0 + randf_range(-1.0, 1.0) * float(LOOSE[kind].pitch)
+	p.play()
 
 
 func _make_loop(s: AudioStream) -> void:
@@ -216,7 +279,7 @@ func _make_loop(s: AudioStream) -> void:
 
 func set_music_duck(amount: float) -> void:
 	if _music:
-		_music.volume_db = lerpf(-9.0, -20.0, clampf(amount, 0.0, 1.0))
+		_music.volume_db = lerpf(MUSIC_DB, MUSIC_DB - 11.0, clampf(amount, 0.0, 1.0))
 
 
 func _notification(what: int) -> void:
@@ -241,7 +304,9 @@ func _release_all() -> void:
 	for p in _pool:
 		p.stop()
 		p.stream = null
-	for p in [_ambience, _music]:
+	for timer: Timer in _timers.values():
+		timer.stop()
+	for p in [_ambience, _music, _birds, _cicadas]:
 		if p:
 			p.stop()
 			p.stream = null

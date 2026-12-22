@@ -352,75 +352,126 @@ def pluck(freq, dur, bright=0.5, decay=0.996):
     return res * env_ad(n, 0.002, dur * 0.6)
 
 
-def music_violao():
-    bpm = 84
-    beat = 60.0 / bpm
-    bars = 8
-    total = bars * 4 * beat
-    out = np.zeros(int(SR * (total + 2.0)))
-    # Cmaj7 - Am7 - Dm7 - G7 (2x), voicings em região média.
-    prog = [
-        (130.81, (329.63, 392.0, 493.88, 659.25)),
-        (110.0, (329.63, 392.0, 523.25, 659.25)),
-        (146.83, (349.23, 440.0, 523.25, 698.46)),
-        (98.0, (349.23, 392.0, 493.88, 587.33)),
-    ] * 2
-    for bar, (bass, chord) in enumerate(prog):
-        t0 = bar * 4 * beat
-        # Baixo da bossa: 1 e 3 (com antecipação).
-        place(out, pluck(bass, 1.6, 0.3, 0.997) * 0.9, t0)
-        place(out, pluck(bass * 1.5, 1.2, 0.3, 0.997) * 0.6, t0 + 2 * beat)
-        # Acordes sincopados.
-        for off in (0.5, 1.5, 2.5, 3.0 + 0.5):
-            for j, f in enumerate(chord):
-                place(out, pluck(f, 1.0, 0.45, 0.994) * 0.32, t0 + off * beat + j * 0.012)
-        # Melodia simples nas notas do acorde, de vez em quando.
-        if bar % 2 == 1:
-            place(out, pluck(chord[-1] * 2, 1.4, 0.7, 0.996) * 0.25, t0 + 3.25 * beat)
-        # Ganzá suave.
-        for k in range(8):
-            place(out, shaker(0.07) * (0.05 if k % 2 else 0.08), t0 + k * 0.5 * beat)
-    # Loop sem emenda: soma a cauda no começo.
-    n = int(SR * total)
-    tail = out[n:]
-    out = out[:n].copy()
-    out[: len(tail)] += tail
-    return fast_lowpass(out, 6000)
+def string(freq, dur, bright=0.5, decay=0.996):
+    """`pluck` afinado: ela só faz períodos inteiros e, no agudo, saía até quase um
+    semitom abaixo. Aqui a corda é esticada até a nota certa."""
+    period = max(2, int(round(SR / freq)))
+    ratio = freq * (period + 0.5) / SR  # a média da corda soma meio passo
+    n = int(SR * dur)
+    x = pluck(SR / period, dur * ratio + 0.01, bright, decay)
+    # Solta a corda aos poucos no fim: cortada de uma vez, ela estala.
+    return fade(np.interp(np.arange(n) * ratio, np.arange(len(x)), x), 0.0, min(0.25, dur * 0.2))
+
+
+BEAT = 60.0 / 84
+# Acordes do violão: baixo e vozes, em região média.
+CMAJ7 = (130.81, (329.63, 392.0, 493.88, 659.25))
+AM7 = (110.0, (329.63, 392.0, 523.25, 659.25))
+DM7 = (146.83, (349.23, 440.0, 523.25, 698.46))
+G7 = (98.0, (349.23, 392.0, 493.88, 587.33))
+FMAJ7 = (87.31, (329.63, 440.0, 523.25, 659.25))
+EM7 = (82.41, (329.63, 392.0, 493.88, 587.33))
+C, D, E, G, A, B = 523.25, 587.33, 659.25, 783.99, 880.0, 987.77
+
+
+def bossa_bar(out, t0, bass, chord):
+    """Um compasso: baixo no 1 e no 3, acordes sincopados e ganzá suave."""
+    place(out, string(bass, 1.6, 0.3, 0.997) * 0.9, t0)
+    place(out, string(bass * 1.5, 1.2, 0.3, 0.997) * 0.6, t0 + 2 * BEAT)
+    for off in (0.5, 1.5, 2.5, 3.5):
+        for j, f in enumerate(chord):
+            place(out, string(f, 1.0, 0.45, 0.994) * 0.32, t0 + off * BEAT + j * 0.012)
+    for k in range(8):
+        place(out, shaker(0.07) * (0.05 if k % 2 else 0.08), t0 + k * 0.5 * BEAT)
+
+
+def arpeggio_bar(out, t0, bass, chord):
+    """Um compasso calmo: baixo e as cordas do acorde uma a uma, subindo e descendo."""
+    place(out, string(bass, 2.6, 0.3, 0.998) * 0.9, t0)
+    for k, j in enumerate((0, 1, 2, 3, 2, 1, 2)):
+        place(out, string(chord[j], 1.8, 0.45, 0.997) * 0.42, t0 + (k + 1) * 0.5 * BEAT)
+
+
+def music(bars, bar_fn, melody=(), volume=0.25):
+    """Um trecho de violão que começa e termina sozinho: os compassos, um acorde
+    final solto e silêncio. `melody` é (tempo em batidas, nota)."""
+    end = len(bars) * 4 * BEAT
+    out = np.zeros(int(SR * (end + 4.5)))
+    for i, (bass, chord) in enumerate(bars[:-1]):
+        bar_fn(out, i * 4 * BEAT, bass, chord)
+    bass, chord = bars[-1]
+    t0 = (len(bars) - 1) * 4 * BEAT
+    place(out, string(bass, 4.0, 0.3, 0.998) * 0.9, t0)
+    for j, f in enumerate(chord):
+        place(out, string(f, 4.0, 0.45, 0.998) * 0.4, t0 + 0.03 + j * 0.05)
+    for beat, f in melody:
+        place(out, string(f, 1.4, 0.7, 0.996) * volume, beat * BEAT)
+    return fade(fast_lowpass(out[:int(SR * (t0 + 4.6))], 6000), 0.003, 0.8)
+
+
+def music_bossa():
+    # Cmaj7 - Am7 - Dm7 - G7 (2x), com uma nota solta em cada segundo compasso.
+    bars = [CMAJ7, AM7, DM7, G7] * 2 + [CMAJ7]
+    return music(bars, bossa_bar, [(i * 4 + 3.25, bars[i][1][-1] * 2) for i in (1, 3, 5, 7)])
+
+
+def music_varanda():
+    bars = [FMAJ7, EM7, DM7, CMAJ7, FMAJ7, EM7, DM7, G7, CMAJ7]
+    notes = [(2.5, A), (3.0, G), (6.5, G), (7.0, E), (10.5, A), (11.0, G), (11.5, E), (14.0, D),
+             (18.5, C * 2), (19.0, A), (22.5, B), (23.0, G), (26.0, A), (27.5, G), (30.0, D), (31.0, E)]
+    return music(bars, bossa_bar, notes)
+
+
+def music_dedilhado():
+    return music([AM7, FMAJ7, CMAJ7, EM7, AM7, FMAJ7, G7, CMAJ7], arpeggio_bar)
+
+
+def music_estrada():
+    notes = [(1.0, E), (2.0, G), (3.0, A), (5.0, G), (7.0, E), (9.0, D), (10.0, E), (11.0, G), (13.0, E),
+             (17.0, A), (18.0, C * 2), (19.0, A), (21.0, G), (23.0, E), (25.0, D), (26.0, E), (27.0, D)]
+    return music([CMAJ7, AM7, FMAJ7, CMAJ7, DM7, EM7, G7, CMAJ7], arpeggio_bar, notes, 0.4)
 
 
 # --------------------------------------------------------------- Ambiente
 
 def amb_cerrado():
-    dur = 24.0
+    """Fundo contínuo (vento e grilos). Pássaros e cigarras tocam soltos por cima."""
+    dur = 34.0
     n = int(SR * dur)
     t = np.arange(n) / SR
     out = np.zeros(n)
     # Vento: ruído grave com rajadas lentas.
     wind = fast_lowpass(noise(n), 400)
-    gust = 0.55 + 0.45 * np.sin(2 * np.pi * t / dur * 2) * np.sin(2 * np.pi * t / dur * 3 + 1.0)
+    gust = 0.62 + 0.28 * np.sin(2 * np.pi * t / dur * 3) * np.sin(2 * np.pi * t / dur * 4 + 1.0)
     out += wind * gust * 0.9
-    # Cigarras: zumbido modulado que cresce e some.
-    for start, length, carrier in ((1.0, 9.0, 4800), (11.0, 10.0, 5600)):
-        seg = int(SR * length)
-        tt = np.arange(seg) / SR
-        buzz = bandpass(noise(seg), carrier - 900, carrier + 900)
-        am = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 95 * tt))
-        swell = np.sin(np.pi * tt / length) ** 1.5
-        place(out, buzz * am * swell * 0.28, start)
     # Grilos: trios de cricri.
     for k in range(int(dur / 0.9)):
         at = k * 0.9 + rng.uniform(0, 0.2)
         for j in range(3):
             place(out, tone(4300 + rng.uniform(-80, 80), 0.035, ((1, 1),), 0.012) * 0.12, at + j * 0.06)
-    # Pássaros ao longe (assobios descendentes).
-    for at in (3.5, 8.2, 15.7, 20.3):
-        place(out, sweep(2600, 1500, 0.35) * env_ad(int(SR * 0.35), 0.03, 0.15) * 0.18, at)
-        place(out, sweep(2900, 1700, 0.3) * env_ad(int(SR * 0.3), 0.03, 0.12) * 0.14, at + 0.45)
-    # Emenda suave do loop.
+    # Emenda suave do loop (soma em potência: o vento não afunda no meio dela).
     x = int(SR * 2.0)
-    head = out[:x].copy()
-    out[:x] = head * np.linspace(0, 1, x) + out[-x:] * np.linspace(1, 0, x)
+    ramp = np.linspace(0, np.pi / 2, x)
+    out[:x] = out[:x] * np.sin(ramp) + out[-x:] * np.cos(ramp)
     return out[:-x]
+
+
+def cicadas(length, carrier):
+    """Cigarras: zumbido modulado que cresce e some."""
+    n = int(SR * length)
+    t = np.arange(n) / SR
+    buzz = bandpass(noise(n), carrier - 900, carrier + 900)
+    am = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 95 * t))
+    return buzz * am * np.sin(np.pi * t / length) ** 1.5 * 0.28
+
+
+def bird(notes):
+    """Pássaro ao longe. Cada nota: (início, duração, tom inicial, tom final, força)."""
+    out = np.zeros(int(SR * (max(at + d for at, d, _, _, _ in notes) + 0.05)))
+    for at, d, f0, f1, amp in notes:
+        whistle = sweep(f0, f1, d) * env_ad(int(SR * d), 0.03, d * 0.42)
+        place(out, fade(whistle, 0.003, d * 0.2) * amp, at)
+    return out
 
 
 def sfx_flutter():
@@ -463,6 +514,27 @@ OWN_SEED = {
     "snaps_c_1": (1101, lambda: sfx_snaps(11), {"peak": 0.6}),
     "snaps_c_2": (1102, lambda: sfx_snaps(11), {"peak": 0.6}),
     "flutter": (1234, sfx_flutter, {"peak": 0.6}),
+    # O fundo, as cigarras e os pássaros no mesmo ganho: guardam a proporção.
+    "amb_cerrado": (2000, amb_cerrado, {"gain": 1.18, "loop": True}),
+    "cicada_1": (2001, lambda: cicadas(9.0, 4800), {"gain": 1.18}),
+    "cicada_2": (2002, lambda: cicadas(10.0, 5600), {"gain": 1.18}),
+    "cicada_3": (2003, lambda: cicadas(6.5, 5200), {"gain": 1.18}),
+    # Dois assobios que descem.
+    "bird_1": (0, lambda: bird([(0, 0.35, 2600, 1500, 0.18), (0.45, 0.3, 2900, 1700, 0.14)]), {"gain": 1.18}),
+    # Três notas, a do meio mais alta.
+    "bird_2": (0, lambda: bird([(0, 0.16, 2100, 2300, 0.13), (0.22, 0.14, 2700, 2900, 0.17),
+                                (0.42, 0.34, 2400, 1900, 0.16)]), {"gain": 1.18}),
+    # Pio grave e espaçado, de pomba.
+    "bird_3": (0, lambda: bird([(0, 0.4, 640, 700, 0.15), (0.6, 0.55, 700, 600, 0.17)]), {"gain": 1.18}),
+    # Notas curtas repetidas, que aceleram e caem.
+    "bird_4": (0, lambda: bird([(0.16 * k - 0.006 * k * k, 0.09, 3300 - 90 * k, 2900 - 90 * k, 0.15 - 0.01 * k)
+                                for k in range(8)]), {"gain": 1.18}),
+    # Um assobio que sobe, e a resposta.
+    "bird_5": (0, lambda: bird([(0, 0.4, 1600, 2400, 0.16), (0.7, 0.25, 2500, 2100, 0.13)]), {"gain": 1.18}),
+    "music_1": (3001, music_bossa, {"gain": 1.0}),
+    "music_2": (3002, music_varanda, {"gain": 1.0}),
+    "music_3": (3003, music_dedilhado, {"gain": 1.0}),
+    "music_4": (3004, music_estrada, {"gain": 1.0}),
 }
 
 
@@ -497,8 +569,9 @@ def main():
     save("ui_hover", sfx_ui_hover(), 0.4)
     save("ui_click", sfx_ui_click(), 0.6)
     save("ui_open", sfx_ui_open(), 0.6)
-    save("amb_cerrado", amb_cerrado(), 0.7, loop=True)
-    save("music_violao", music_violao(), 0.75, loop=True)
+    # Aqui o ambiente e a música usavam estes sorteios; pular mantém iguais os
+    # sons de baixo.
+    rng.bit_generator.advance(1055862)
     save("chamber", sfx_chamber(), 0.7)
     save("nest_clean", sfx_nest_clean(), 0.8)
     save("queen", sfx_queen(), 0.85)

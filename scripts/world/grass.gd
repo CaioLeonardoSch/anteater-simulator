@@ -17,9 +17,15 @@ const LITE_FAR := 26.0
 ## Margem da troca (m): o bloco vira leve um pouco depois do ponto e volta um
 ## pouco antes, para não ficar trocando com o jogador parado na divisa.
 const LITE_MARGIN := 1.5
+## Sombra do capim (sombras na Alta e na Ultra): só das touceiras de perto, todas
+## com a mesma malha leve (um desenho por bloco; na sombra não se nota). Ela
+## encolhe entre estas distâncias (m), sem corte à vista.
+const SHADOW_FADE := Vector2(7.0, 11.0)
 ## Folga no fim da vista (fração do bloco): o bloco fica até o capim da ponta
 ## dele sumir no fade.
 const PAD := 0.75
+
+var _shadows: Array[MultiMeshInstance3D] = []
 
 
 func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_dist: float) -> void:
@@ -45,6 +51,9 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 	var near_mat := far_mat.duplicate() as ShaderMaterial
 	near_mat.set_shader_parameter("fade_end", near_dist)
 	near_mat.set_shader_parameter("fade_start", near_dist * 0.7)
+	var shadow_mat := far_mat.duplicate() as ShaderMaterial
+	shadow_mat.set_shader_parameter("fade_start", SHADOW_FADE.x)
+	shadow_mat.set_shader_parameter("fade_end", SHADOW_FADE.y)
 	var flower_mat: ShaderMaterial = mats.flower
 	flower_mat.set_shader_parameter("fade_end", near_dist * 1.2)
 	flower_mat.set_shader_parameter("fade_start", near_dist * 0.8)
@@ -104,6 +113,14 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 					else:
 						_add_multimesh(variants[v], lists[k], layer.mat, 0.0, split)
 						_add_multimesh(lite[v], lists[k], layer.mat, split, end)
+				if block < CHUNK:
+					for b in side * side:
+						var all: Array = lists[b * 3] + lists[b * 3 + 1] + lists[b * 3 + 2]
+						if all.is_empty():
+							continue
+						var s := _add_multimesh(lite[0], all, shadow_mat, 0.0, SHADOW_FADE.y + block * PAD)
+						s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+						_shadows.append(s)
 			# [touceirinhas de cinco pétalas, margaridas]
 			var flowers: Array = [[], []]
 			var colors: Array = [[], []]
@@ -123,13 +140,20 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 			for kind in 2:
 				if not flowers[kind].is_empty():
 					_add_multimesh(flower_meshes[kind], flowers[kind], flower_mat, 0.0, near_dist * 1.2 + CHUNK * PAD, colors[kind])
+	_update_shadows()
+	Settings.changed.connect(_update_shadows)
+
+
+func _update_shadows() -> void:
+	for s in _shadows:
+		s.visible = Settings.shadow_quality >= 2
 
 
 ## Mostra o bloco quando o centro dele está entre `from_dist` e `view_dist`. As
 ## duas versões de um bloco têm a mesma caixa: a distância é medida do meio dela,
 ## e a troca sai no mesmo quadro (sem buraco nem capim em dobro).
 func _add_multimesh(mesh: Mesh, xforms: Array, mat: Material, from_dist: float, view_dist: float,
-		custom: Array = []) -> void:
+		custom: Array = []) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = not custom.is_empty()
@@ -152,3 +176,4 @@ func _add_multimesh(mesh: Mesh, xforms: Array, mat: Material, from_dist: float, 
 	# (a folga cobre a altura do capim, os pendões e o balanço)
 	mmi.custom_aabb = box.grow(1.3)
 	add_child(mmi)
+	return mmi

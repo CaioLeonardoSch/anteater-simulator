@@ -7,7 +7,7 @@ global uniform vec3 player_pos;
 global uniform vec2 wind_dir;
 global uniform float wind_strength;
 
-uniform vec3 base_color : source_color = vec3(0.30, 0.27, 0.10);
+uniform vec3 foot_color : source_color = vec3(0.40, 0.34, 0.15);
 uniform vec3 mid_color : source_color = vec3(0.70, 0.56, 0.22);
 uniform vec3 tip_color : source_color = vec3(0.96, 0.84, 0.52);
 uniform vec3 green_color : source_color = vec3(0.46, 0.54, 0.20);
@@ -39,7 +39,8 @@ void vertex() {
 	vrand = COLOR.g;
 	vt = COLOR.a;
 	vseed = COLOR.b;
-	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	// (a câmera do jogo também na sombra: lá a "câmera" da passagem é o sol)
+	vec3 cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	vtuft = fract(sin(dot(origin.xz, vec2(12.9898, 78.233))) * 43758.5453);
 
 	float t = TIME;
@@ -80,7 +81,8 @@ void fragment() {
 	float fr = clamp(vrand, 0.0, 1.0);
 	float fs = clamp(vseed, 0.0, 1.0);
 	float ftu = clamp(vtuft, 0.0, 1.0);
-	vec3 col = mix(base_color, mid_color, smoothstep(0.0, 0.5, fh));
+	// (o pé começa na cor do chão, sem a barra preta que recortava a touceira)
+	vec3 col = mix(foot_color, mid_color, smoothstep(0.0, 0.5, fh));
 	col = mix(col, tip_color, smoothstep(0.45, 1.0, fh));
 	float patch = texture(noise_tex, vworld.xz * 0.018 + 0.5).r;
 	col = mix(col, green_color * (0.6 + fh * 0.6), smoothstep(0.62, 0.8, patch) * 0.55);
@@ -111,6 +113,6 @@ void fragment() {
 	vec3 up_v = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	NORMAL = normalize(mix(NORMAL, up_v, 0.35));
 	BACKLIGHT = col * mix(0.75 * (0.3 + fh), 1.1, fs * head);
-	AO = mix(0.35, 1.0, smoothstep(0.0, 0.6, fh));
+	AO = mix(0.6, 1.0, smoothstep(0.0, 0.6, fh));
 	AO_LIGHT_AFFECT = 0.6;
 }

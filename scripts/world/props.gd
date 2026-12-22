@@ -434,6 +434,11 @@ static func build_grass_clump(rng: RandomNumberGenerator, blades: int, seed_head
 			pts.append(base + Vector3.UP * h * t + out * h * lean * t * t)
 			widths.append(w0 * pow(1.0 - t, 0.6) * (1.15 if lite else 1.0) if k < segs else 0.0)
 			hs.append(t * h)
+		# O pé nasce fino e de dentro da terra: a folha não termina num corte reto
+		# em cima do chão (nem aparece por baixo na ladeira).
+		# (a leve tem só um ponto no meio da folha: afina menos, para o pé não sumir)
+		pts[0].y -= 0.15
+		widths[0] *= 0.6 if lite else 0.3
 		b.add_ribbon(pts, widths, side, out, hs)
 		var rnd := rng.randf()
 		for v in range(start, b.verts.size()):

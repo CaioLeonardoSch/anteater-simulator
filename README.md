@@ -325,6 +325,9 @@ estilo:
   do cenário é desenhada hoje, o que refinar (por prioridade) e o prompt para
   uma sessão local com Blender e Godot. `tools/fotos_texturas.tscn` tira fotos
   de cada superfície sempre do mesmo lugar, para comparar antes e depois.
+- **[`docs/imagens-alvo.md`](docs/imagens-alvo.md)**: o roteiro e o prompt para
+  fazer no Blender uma imagem de referência da mata e outra do cupinzeiro por
+  dentro, antes de construir as duas no jogo.
 
 O **formigueiro** já foi gerado na Artlist (Hyper3D Rodin, com a geração 3D
 gratuita da conta) e está no seu histórico de lá. O download do `.glb` exige um

@@ -474,6 +474,9 @@ P = alguns dias de sessões; M = 1 a 2 semanas; G = 3 semanas ou mais
 - **O teste de peso** precisa de placa de vídeo: roda numa sessão local do
   Claude Code, no PC do Caio. O roteiro e o prompt para colar nela estão em
   [`teste-de-peso.md`](teste-de-peso.md).
+- **As imagens-alvo** da mata (B5) e do cupinzeiro por dentro (B6), para o Caio
+  aprovar antes de construir, também são feitas numa sessão local, com o
+  Blender. O roteiro está em [`imagens-alvo.md`](imagens-alvo.md).
 - **O Clareira**: a mesma linha do bot de hoje, comparada com os
   `docs/dados/bot-marcos-*.csv`.
 - **Os registros** do bot vão para `docs/dados/bot-cupinzeiro-*.csv`, como

@@ -82,7 +82,9 @@ func _ready() -> void:
 	_build_game()
 	if DevTools.args.has("slot"):
 		GameState.slot = clampi(int(DevTools.args.slot), 1, GameState.SLOTS)
-	if DevTools.start_mode == "continue":
+	if DevTools.recado != "":
+		_open_note()
+	elif DevTools.start_mode == "continue":
 		_continue_game()
 	elif DevTools.start_mode == "settings":
 		_enter_menu()
@@ -307,6 +309,29 @@ func _continue_game() -> void:
 	if data.is_empty():
 		_start_play()
 		return
+	_load_game(data)
+
+
+## Teste (--recado=NOME): volta à situação de um recado do F1. Nada é salvo.
+func _open_note() -> void:
+	var data: Dictionary = Recados.read_game(DevTools.recado)
+	if not GameState.SAVE_VERSIONS_OK.has(int(data.get("version", 0))):
+		push_error("[Recados] sem jogo para abrir em \"%s\"" % DevTools.recado)
+		_enter_menu()
+		return
+	_load_game(data)
+	# O jogo salvo põe o tamanduá no chão; o recado guarda também a altura
+	# (em cima de uma pedra, por exemplo).
+	player.global_position.y = float(data.note.y)
+	match int(data.note.state):
+		State.PAUSED:
+			_pause()
+			menus.show_screen(String(data.note.screen))
+		State.TREE:
+			_open_tree(int(data.note.page))
+
+
+func _load_game(data: Dictionary) -> void:
 	GameState.reset_run()
 	GameState.from_save(data.get("state", {}), int(data.get("version", GameState.SAVE_VERSION)))
 	colony.from_save(data.get("colony", {}))
@@ -357,22 +382,29 @@ func _begin_playing() -> void:
 func save_game() -> void:
 	if state == State.COMPLETE:
 		return
+	GameState.write_saved_game(save_data())
+	if hud:
+		hud.show_saved()
+
+
+## O jogo neste instante (para o jogo salvo e para os recados do F1).
+func save_data() -> Dictionary:
 	var gp := player.global_position
-	GameState.write_saved_game({
+	return {
 		"version": GameState.SAVE_VERSION,
 		"state": GameState.to_save(),
 		"colony": colony.to_save(),
 		"player": {"x": gp.x, "z": gp.z, "yaw": player.yaw, "pitch": player.pitch},
 		"explored": exploration.to_save(),
 		"mushrooms": world.mushrooms.to_save(),
-	})
-	if hud:
-		hud.show_saved()
+	}
 
 
 ## Pausa e árvore são tratadas em _input (antes da interface): assim o TAB
 ## fecha a árvore em vez de só trocar o foco entre os botões.
 func _input(event: InputEvent) -> void:
+	if Recados.is_open:
+		return
 	if event.is_action_pressed("pause"):
 		match state:
 			State.PLAYING:
@@ -424,7 +456,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.PLAYING and not DevTools.autoplay:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.PLAYING and not DevTools.autoplay \
+			and not Recados.is_open:
 		_pause()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST and state in [State.PLAYING, State.PAUSED, State.TREE]:
 		save_game()

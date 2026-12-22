@@ -6,12 +6,20 @@ extends Node3D
 const Props := preload("res://scripts/world/props.gd")
 
 const CHUNK := 16.0
+## O capim de perto é repartido em blocos menores: a troca de modelo segue o
+## jogador mais de perto, e sobra menos capim invisível no fim da vista.
+const NEAR_BLOCK := 8.0
 ## Blocos com o centro além disto (m) usam a touceira leve. O capim de perto
-## some aos ~26 m; o de longe vai até o fim da vista (64 m no Ultra).
-const LITE_NEAR := 14.0
+## some aos ~26 m; o de longe vai até o fim da vista (64 m no Ultra). Assim
+## nenhuma touceira leve chega a menos de 10 m da câmera.
+const LITE_NEAR := 18.0
 const LITE_FAR := 26.0
-## Folga no fim da vista: o bloco fica até o capim da ponta dele sumir no fade.
-const PAD := CHUNK * 0.75
+## Margem da troca (m): o bloco vira leve um pouco depois do ponto e volta um
+## pouco antes, para não ficar trocando com o jogador parado na divisa.
+const LITE_MARGIN := 1.5
+## Folga no fim da vista (fração do bloco): o bloco fica até o capim da ponta
+## dele sumir no fade.
+const PAD := 0.75
 
 
 func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_dist: float) -> void:
@@ -42,8 +50,8 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 	flower_mat.set_shader_parameter("fade_start", near_dist * 0.8)
 	# "lite": a partir de que distância (do centro do bloco) usa a touceira leve.
 	var layers := [
-		{"density": 1.1, "mat": far_mat, "range": view_dist, "scale": 1.12, "lite": LITE_FAR},
-		{"density": 3.0 * density_mult, "mat": near_mat, "range": near_dist, "scale": 1.0, "lite": LITE_NEAR},
+		{"density": 1.1, "mat": far_mat, "range": view_dist, "scale": 1.12, "lite": LITE_FAR, "block": CHUNK},
+		{"density": 3.0 * density_mult, "mat": near_mat, "range": near_dist, "scale": 1.0, "lite": LITE_NEAR, "block": NEAR_BLOCK},
 	]
 	var flowers_per_chunk := int(CHUNK * CHUNK * 0.16 * density_mult)
 	# Até onde vai o capim (m do centro): vem da área (na área 1, a clareira e a
@@ -58,7 +66,12 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 			if center.length() > extent + CHUNK * 0.5:
 				continue
 			for layer in layers:
-				var lists: Array = [[], [], []]
+				# Três listas (uma por variante) para cada bloco dentro deste pedaço.
+				var block: float = layer.block
+				var side := int(CHUNK / block)
+				var lists: Array = []
+				for _b in side * side * 3:
+					lists.append([])
 				var count := int(CHUNK * CHUNK * float(layer.density))
 				for _k in count:
 					var x := x0 + rng.randf() * CHUNK
@@ -78,17 +91,19 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 					var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(
 						Vector3(h * rng.randf_range(0.85, 1.2), h, h * rng.randf_range(0.85, 1.2)))
 					var v := 2 if rng.randf() < 0.14 else (rng.randi() % 2)
-					lists[v].append(Transform3D(basis, Vector3(x, y, z)))
-				for v in 3:
-					if lists[v].is_empty():
+					var b := mini(int((z - z0) / block), side - 1) * side + mini(int((x - x0) / block), side - 1)
+					lists[b * 3 + v].append(Transform3D(basis, Vector3(x, y, z)))
+				for k in lists.size():
+					if lists[k].is_empty():
 						continue
+					var v := k % 3
 					var split: float = layer.lite
-					var end := float(layer.range) + PAD
+					var end := float(layer.range) + block * PAD
 					if split >= end:
-						_add_multimesh(variants[v], lists[v], layer.mat, 0.0, end)
+						_add_multimesh(variants[v], lists[k], layer.mat, 0.0, end)
 					else:
-						_add_multimesh(variants[v], lists[v], layer.mat, 0.0, split)
-						_add_multimesh(lite[v], lists[v], layer.mat, split, end)
+						_add_multimesh(variants[v], lists[k], layer.mat, 0.0, split)
+						_add_multimesh(lite[v], lists[k], layer.mat, split, end)
 			# [touceirinhas de cinco pétalas, margaridas]
 			var flowers: Array = [[], []]
 			var colors: Array = [[], []]
@@ -107,10 +122,12 @@ func build(terrain, mats, rng: RandomNumberGenerator, density_mult: float, view_
 				colors[kind].append(flower_colors[rng.randi() % flower_colors.size()])
 			for kind in 2:
 				if not flowers[kind].is_empty():
-					_add_multimesh(flower_meshes[kind], flowers[kind], flower_mat, 0.0, near_dist * 1.2 + PAD, colors[kind])
+					_add_multimesh(flower_meshes[kind], flowers[kind], flower_mat, 0.0, near_dist * 1.2 + CHUNK * PAD, colors[kind])
 
 
-## Mostra o bloco quando o centro dele está entre `from_dist` e `view_dist`.
+## Mostra o bloco quando o centro dele está entre `from_dist` e `view_dist`. As
+## duas versões de um bloco têm a mesma caixa: a distância é medida do meio dela,
+## e a troca sai no mesmo quadro (sem buraco nem capim em dobro).
 func _add_multimesh(mesh: Mesh, xforms: Array, mat: Material, from_dist: float, view_dist: float,
 		custom: Array = []) -> void:
 	var mm := MultiMesh.new()
@@ -118,8 +135,10 @@ func _add_multimesh(mesh: Mesh, xforms: Array, mat: Material, from_dist: float, 
 	mm.use_custom_data = not custom.is_empty()
 	mm.mesh = mesh
 	mm.instance_count = xforms.size()
+	var box := AABB(xforms[0].origin, Vector3.ZERO)
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])
+		box = box.expand(xforms[i].origin)
 		if mm.use_custom_data:
 			mm.set_instance_custom_data(i, custom[i])
 	var mmi := MultiMeshInstance3D.new()
@@ -128,4 +147,8 @@ func _add_multimesh(mesh: Mesh, xforms: Array, mat: Material, from_dist: float, 
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_end = view_dist
 	mmi.visibility_range_begin = from_dist
+	mmi.visibility_range_begin_margin = LITE_MARGIN if from_dist > 0.0 else 0.0
+	mmi.visibility_range_end_margin = LITE_MARGIN
+	# (a folga cobre a altura do capim, os pendões e o balanço)
+	mmi.custom_aabb = box.grow(1.3)
 	add_child(mmi)

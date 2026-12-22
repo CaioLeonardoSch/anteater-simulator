@@ -584,7 +584,7 @@ func _physics_process(delta: float) -> void:
 		_found.clear()
 		field.gather(threat_pos, flee_radius, _found)
 		for f in _found:
-			if _calm(int(f.x) * 100003 + int(f.y)):
+			if _calm(_field_id(int(f.x), int(f.y))):
 				continue
 			var i := take_from_field(int(f.x), int(f.y), Mode.FLEE)
 			if i >= 0:
@@ -599,7 +599,7 @@ func _physics_process(delta: float) -> void:
 		if m == Mode.TRAIL or m == Mode.RETURN or m == Mode.CHAMBER or m == Mode.GHOST \
 				or (m == Mode.ENTER and timer[i] <= 0.0):
 			var d2 := Vector2(pos[i].x, pos[i].z).distance_squared_to(tp2)
-			if d2 < flee_r2 and kind[i] != QUEEN and not _calm(i):
+			if d2 < flee_r2 and kind[i] != QUEEN and not _calm(_calm_id(i)):
 				_start_flee(i, tp2)
 				m = Mode.FLEE
 			elif m == Mode.CHAMBER:
@@ -631,6 +631,17 @@ func _physics_process(delta: float) -> void:
 				_update_emerge(i, delta)
 			_:
 				pass
+
+
+## Número fixo de uma formiga de campo (grupo e índice), para _calm.
+func _field_id(ci: int, fi: int) -> int:
+	return ci * 100003 + fi
+
+
+## Número fixo da simulada i, para _calm: a que veio do campo continua com o de
+## lá (na mira ou voltando, ela não sorteia de novo); as outras usam a vaga.
+func _calm_id(i: int) -> int:
+	return _field_id(origin_chunk[i], origin_idx[i]) if origin_chunk[i] >= 0 else i
 
 
 ## Este inseto fica calmo com você perto? (Veja flee_chance.)

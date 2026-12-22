@@ -16,7 +16,7 @@ e depois, e o Caio joga e aprova antes do próximo.
 
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
-| 1 | **Feito** (22/12, menos a parte de testar no Windows). **Jogo salvo sem proteção.** O arquivo é esvaziado antes de gravar; se a luz cair nessa hora, a partida some e aparece como "vazio" | Gravar num arquivo temporário, guardar uma cópia e usar a cópia se o principal falhar; avisar se não gravou. O mesmo em `save.cfg` | `game_state.gd:1317` | M | código |
+| 1 | **Feito** (22/12; falta conferir no Windows). **Jogo salvo sem proteção.** O arquivo é esvaziado antes de gravar; se a luz cair nessa hora, a partida some e aparece como "vazio" | Gravar num arquivo temporário, guardar uma cópia e usar a cópia se o principal falhar; avisar se não gravou. O mesmo em `save.cfg` | `game_state.gd:1317` | M | código |
 | 2 | **O mapa fechado escuta o controle.** `Y` põe e tira marcador, e os analógicos movem o mapa escondido | Só ouvir quando o mapa está mesmo na tela | `map_view.gd:217` | P | código |
 | 3 | **O pulo e a saída do Tremor são mudos.** Pedem `step.wav`, que não existe (só `step_1` a `step_4`) | Usar as variações; avisar no editor quando faltar um som | `anteater.gd:924`, `1036` | P | código |
 | 4 | **Clique perdido no começo.** O clique vale 0,3 s, mas a língua leva 0,71 s | Guardar um clique até a língua ficar livre | `anteater.gd:260` | P | código |
@@ -101,5 +101,5 @@ Falta uma medição num PC fraco: sem ela, os valores são chute.
 1. **Terminar a demo apaga o jogo salvo** (`main.gd:623`): quem não achou as 6
    fantasiadas perde a coleção daquele jogo. **Decidido em 22/12: não apagar. Feito.**
 2. **Formiga calma ganha nova chance de fugir ao ser mirada**
-   (`ant_swarm.gd:602`). Corrigir deixa a Mira um pouco mais fácil. Sugestão:
-   corrigir.
+   (`ant_swarm.gd:602`). Corrigir deixa a Mira um pouco mais fácil. **Decidido
+   em 22/12: corrigir. Feito.**

@@ -35,8 +35,8 @@ func build(world, rng: RandomNumberGenerator) -> void:
 		var model_name := "ipe_amarelo" if kind == "ipe" else "ipe_roxo"
 		var tree := _ai(model_name, Vector3(0, geo.randf_range(6.5, 8.5), 0), 0.35, 3.0)
 		if tree == null:
-			tree = Props.build_tree(geo, mats, kind, 1.0, origin, ground)
-		_put(tree, origin, rng)
+			tree = Props.build_tree(geo, mats, kind, 1.0)
+		_put(tree, origin, rng, ground)
 		obstacles.append(Vector3(pos.x, pos.y, 0.6))
 		trees.append(tree)
 		landmarks.append({"name": "Ipê", "pos": pos})
@@ -49,7 +49,7 @@ func build(world, rng: RandomNumberGenerator) -> void:
 		var origin := Vector3(pos.x, terrain.get_height(pos.x, pos.y) - 0.05, pos.y)
 		var tree := _ai("arvore_cerrado", Vector3(0, geo.randf_range(4.5, 6.5), 0), 0.3, 3.0)
 		if tree == null:
-			tree = Props.build_tree(geo, mats, "cerrado", 1.0, origin, ground)
+			tree = Props.build_tree(geo, mats, "cerrado", 1.0)
 		_put(tree, origin, rng)
 		obstacles.append(Vector3(pos.x, pos.y, 0.5))
 		trees.append(tree)
@@ -130,10 +130,10 @@ func build(world, rng: RandomNumberGenerator) -> void:
 		var geo := _sub_rng(rng)
 		var tree := _ai("ipe_amarelo" if kind == "ipe" else "arvore_cerrado", Vector3(0, geo.randf_range(5.0, 8.0), 0), 0.0, 0.0)
 		if tree == null:
-			tree = Props.build_tree(geo, mats, kind, 0.6, origin, ground)
+			tree = Props.build_tree(geo, mats, kind, 0.6)
 			tree.scale = Vector3.ONE * geo.randf_range(1.0, 1.5)
 		_no_shadows(tree)
-		_put(tree, origin, rng)
+		_put(tree, origin, rng, ground if cliffs.in_exit(a) else Callable())
 	_build_edges(world)
 	if world.area.decor_trees > 0:
 		_build_decor(world)
@@ -150,7 +150,6 @@ func _build_edges(world) -> void:
 	rng.seed = 90210
 	var mats = world.mats
 	var terrain = world.terrain
-	var ground := Callable(terrain, "get_height")
 	var cliffs = world.cliffs
 	# Pé dos penhascos: árvores do cerrado.
 	for _i in 10:
@@ -161,7 +160,7 @@ func _build_edges(world) -> void:
 		var origin := Vector3(pos.x, terrain.get_height(pos.x, pos.y) - 0.05, pos.y)
 		var tree := _ai("arvore_cerrado", Vector3(0, geo.randf_range(4.5, 6.5), 0), 0.3, 3.0)
 		if tree == null:
-			tree = Props.build_tree(geo, mats, "cerrado", 0.85, origin, ground)
+			tree = Props.build_tree(geo, mats, "cerrado", 0.85)
 		_put(tree, origin, rng)
 		obstacles.append(Vector3(pos.x, pos.y, 0.5))
 		trees.append(tree)
@@ -177,7 +176,7 @@ func _build_edges(world) -> void:
 		var geo := _sub_rng(rng)
 		var tree := _ai("ipe_amarelo" if kind == "ipe" else "arvore_cerrado", Vector3(0, geo.randf_range(5.0, 8.0), 0), 0.0, 0.0)
 		if tree == null:
-			tree = Props.build_tree(geo, mats, kind, 0.6, origin, ground)
+			tree = Props.build_tree(geo, mats, kind, 0.6)
 			tree.scale = Vector3.ONE * geo.randf_range(0.9, 1.5)
 		_no_shadows(tree)
 		_put(tree, origin, rng)
@@ -208,6 +207,11 @@ func _build_forest(world, rng: RandomNumberGenerator) -> void:
 		if out < 0.0:
 			return h - 0.3 * clampf(-out / 3.0, 0.0, 1.0)
 		return h + out * 0.04 + floor_noise.get_noise_2d(p.x, p.y) * 1.2 * smoothstep(0.0, 10.0, out)
+	# O chão que se vê: o terreno e, depois da borda dele, o chão da mata.
+	var forest_ground := func(x: float, z: float) -> float:
+		if maxf(absf(x), absf(z)) < half_map:
+			return terrain.get_height(x, z)
+		return floor_y.call(Vector2(x, z))
 	var b := MeshBuilder.new()
 	var rings := 54
 	var fan := 48
@@ -255,11 +259,11 @@ func _build_forest(world, rng: RandomNumberGenerator) -> void:
 		var kind := "cerrado" if near else ("ipe" if rng.randf() < 0.07 else "background")
 		var tree := _ai("arvore_cerrado", Vector3(0, geo.randf_range(5.5, 9.0), 0), 0.0, 0.0)
 		if tree == null:
-			tree = Props.build_tree(geo, mats, kind, 0.75 if near else 0.55, origin, Callable())
+			tree = Props.build_tree(geo, mats, kind, 0.75 if near else 0.55)
 			tree.scale = Vector3.ONE * lerpf(1.0, 1.6, clampf(along / 60.0, 0.0, 1.0)) * geo.randf_range(0.9, 1.15)
 		if not near:
 			_no_shadows(tree)
-		_put(tree, origin, rng)
+		_put(tree, origin, rng, forest_ground)
 	# Arbustos entre as árvores e na beira da picada.
 	for _i in 50:
 		var along := rng.randf_range(2.0, 55.0)
@@ -284,7 +288,6 @@ func _build_decor(world) -> void:
 	rng.seed = 5150
 	var mats = world.mats
 	var terrain = world.terrain
-	var ground := Callable(terrain, "get_height")
 	var models: Array[Node3D] = []
 	var max_r: float = area.clearing_radius - 2.0
 	var placed := 0
@@ -300,7 +303,7 @@ func _build_decor(world) -> void:
 		if area.decor_models > 0 and models.size() >= area.decor_models:
 			tree = models[rng.randi() % models.size()].duplicate()
 		else:
-			tree = Props.build_tree(_sub_rng(rng), mats, "cerrado", 1.0, origin, ground)
+			tree = Props.build_tree(_sub_rng(rng), mats, "cerrado", 1.0)
 			if area.decor_models > 0:
 				models.append(tree)
 		tree.scale = Vector3.ONE * rng.randf_range(0.85, 1.25)
@@ -355,9 +358,11 @@ func _no_shadows(node: Node) -> void:
 		_no_shadows(c)
 
 
-func _put(node: Node3D, pos: Vector3, rng: RandomNumberGenerator) -> void:
+## `ground`: altura do chão, para as flores caídas dos ipês (sem isso, elas saem).
+func _put(node: Node3D, pos: Vector3, rng: RandomNumberGenerator, ground: Callable = Callable()) -> void:
 	node.position = pos
 	node.rotation.y = rng.randf() * TAU
+	Props.settle_flowers(node, ground)
 	add_child(node)
 
 

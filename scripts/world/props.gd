@@ -108,9 +108,10 @@ static func _grow(bark: MeshBuilder, core: MeshBuilder, cards: MeshBuilder, rng:
 
 
 ## Árvore do cerrado (tronco retorcido e copa em tufos) ou ipê florido,
-## já com colisão no tronco. `origin` + `ground_fn` acomodam as flores caídas no chão.
+## já com colisão no tronco. As flores caídas dos ipês saem num plano: depois de pôr
+## a árvore no lugar, `settle_flowers` acomoda cada uma no chão.
 static func build_tree(rng: RandomNumberGenerator, mats, kind: String = "cerrado",
-		detail: float = 1.0, origin: Vector3 = Vector3.ZERO, ground_fn: Callable = Callable()) -> Node3D:
+		detail: float = 1.0) -> Node3D:
 	var p := {}
 	var height := rng.randf_range(4.0, 6.5)
 	var radius := rng.randf_range(0.16, 0.26)
@@ -151,21 +152,18 @@ static func build_tree(rng: RandomNumberGenerator, mats, kind: String = "cerrado
 	mi.mesh = mesh
 	root.add_child(mi)
 	if kind == "ipe" or kind == "ipe_roxo":
-		root.add_child(_fallen_flowers(rng, kind == "ipe", mats, origin, ground_fn))
+		root.add_child(_fallen_flowers(rng, kind == "ipe", mats))
 	if kind != "background":
 		_add_cylinder_collider(root, radius * 1.3, 3.0)
 	return root
 
 
-static func _fallen_flowers(rng: RandomNumberGenerator, yellow: bool, mats, origin: Vector3,
-		ground_fn: Callable) -> MeshInstance3D:
+static func _fallen_flowers(rng: RandomNumberGenerator, yellow: bool, mats) -> MeshInstance3D:
 	var b := MeshBuilder.new()
 	for _i in 160:
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * 3.8
 		var p := Vector3(cos(a) * r, 0.03, sin(a) * r)
-		if ground_fn.is_valid():
-			p.y = float(ground_fn.call(origin.x + p.x, origin.z + p.z)) - origin.y + 0.03
 		var s := rng.randf_range(0.18, 0.32)
 		var rot := rng.randf() * TAU
 		var x := Vector3(cos(rot), 0, sin(rot)) * s
@@ -185,6 +183,33 @@ static func _fallen_flowers(rng: RandomNumberGenerator, yellow: bool, mats, orig
 	mi.mesh = b.commit(null, mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+## Acomoda no chão as flores caídas de um ipê que já está no lugar, com o giro e
+## o tamanho finais (`ground_fn(x, z)` = altura do chão). Sem `ground_fn`, tira
+## as flores (ipês do alto do paredão, que ninguém vê de perto).
+static func settle_flowers(tree: Node3D, ground_fn: Callable) -> void:
+	var mi := tree.get_node_or_null("FallenFlowers") as MeshInstance3D
+	if mi == null:
+		return
+	if not ground_fn.is_valid():
+		tree.remove_child(mi)
+		mi.free()
+		return
+	var old := mi.mesh as ArrayMesh
+	var arrays := old.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var xf := tree.transform
+	var inv := xf.affine_inverse()
+	for i in verts.size():
+		var w := xf * verts[i]
+		w.y = float(ground_fn.call(w.x, w.z)) + 0.03
+		verts[i] = inv * w
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, old.surface_get_material(0))
+	mi.mesh = mesh
 
 
 static func _add_cylinder_collider(root: Node3D, radius: float, height: float) -> void:

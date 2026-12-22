@@ -33,6 +33,9 @@ const LAYER_NAMES := ["Workers0", "Workers1", "Workers2", "Workers3", "Queens", 
 const SHADOW_LAYERS := [0, 1, LAYER_QUEEN, LAYER_TANAJURA]
 ## Até onde a tanajura usa a malha detalhada (e faz sombra).
 const TANAJURA_NEAR := 9.5
+## Folga (m) em volta da imagem para deixar de desenhar uma formiga: cobre o
+## corpo dela e o que ela anda num passo da física.
+const VIEW_MARGIN := 1.0
 ## Formigas a menos disto acompanham a inclinação do chão.
 const TILT_DIST := 30.0
 ## A inclinação de cada formiga fica guardada e só é medida de novo quando ela
@@ -369,7 +372,8 @@ func setup(w, col) -> void:
 	_bark_fwd.resize(CAPACITY)
 	_drop.resize(CAPACITY)
 	_keep_step()
-	# Desenha depois do campo: a da mira usa o relógio dele, já deste quadro.
+	# Desenha depois do campo (a da mira usa o relógio dele, já deste quadro) e
+	# do tamanduá (o corte do que está fora da imagem usa a câmera deste quadro).
 	process_priority = 1
 	ground_changed()
 	_free.resize(CAPACITY)
@@ -1673,6 +1677,22 @@ func _process(delta: float) -> void:
 	var f := Engine.get_physics_interpolation_fraction()
 	var late := (1.0 - f) / Engine.physics_ticks_per_second * Engine.time_scale
 	var now := _time - late
+	# Os lados da imagem, da câmera deste quadro: o tamanduá e o menu já a
+	# puseram no lugar (process_priority), com o balanço, o tremor e a abertura.
+	var view := get_viewport().get_camera_3d()
+	var cull := view != null
+	var p_near := Plane()
+	var p_left := Plane()
+	var p_right := Plane()
+	var p_top := Plane()
+	var p_bottom := Plane()
+	if cull:
+		var sides := view.get_frustum()
+		p_near = sides[0]
+		p_left = sides[2]
+		p_top = sides[3]
+		p_right = sides[4]
+		p_bottom = sides[5]
 	for i in _top:
 		if alive[i] == 0:
 			continue
@@ -1683,6 +1703,24 @@ func _process(delta: float) -> void:
 			buzz_at = p
 		var m := mode[i]
 		if d2 > far2 or (d2 > chamber_far2 and m == Mode.CHAMBER):
+			continue
+		var k := kind[i]
+		var layer := 0
+		if k == QUEEN:
+			layer = LAYER_QUEEN
+		elif k == TANAJURA:
+			layer = LAYER_TANAJURA if d2 < tan_near2 else LAYER_TANAJURA_FAR
+		elif d2 >= lod2:
+			layer = 3
+		elif d2 >= lod1:
+			layer = 2
+		elif d2 >= lod0:
+			layer = 1
+		# Fora da imagem: nem prepara. Só vale para as camadas que não fazem
+		# sombra (veja SHADOW_LAYERS): a sombra das de perto pode entrar na imagem.
+		if cull and (layer == 2 or layer == 3 or layer == LAYER_TANAJURA_FAR) and (p_near.distance_to(p) > VIEW_MARGIN
+				or p_left.distance_to(p) > VIEW_MARGIN or p_right.distance_to(p) > VIEW_MARGIN
+				or p_top.distance_to(p) > VIEW_MARGIN or p_bottom.distance_to(p) > VIEW_MARGIN):
 			continue
 		var a := yaw[i]
 		var g := gait[i]
@@ -1700,18 +1738,6 @@ func _process(delta: float) -> void:
 			p = _from_pos[i].lerp(p, f)
 			a = lerp_angle(_from_yaw[i], a, f)
 			g = lerpf(_from_gait[i], g, f)
-		var k := kind[i]
-		var layer := 0
-		if k == QUEEN:
-			layer = LAYER_QUEEN
-		elif k == TANAJURA:
-			layer = LAYER_TANAJURA if d2 < tan_near2 else LAYER_TANAJURA_FAR
-		elif d2 >= lod2:
-			layer = 3
-		elif d2 >= lod1:
-			layer = 2
-		elif d2 >= lod0:
-			layer = 1
 		var slot := _counts[layer]
 		if slot * STRIDE >= _buf[layer].size():
 			continue

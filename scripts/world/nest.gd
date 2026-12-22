@@ -618,10 +618,13 @@ func set_dig_progress(ci: int, progress: float) -> void:
 	var cap := chambers[ci].cap
 	if cap == null:
 		return
-	_dig_shake += 0.7
+	# Tempo de escavação, em segundos: a tampa treme a 12,5 Hz num eixo e a 14,5 no
+	# outro (chamada a cada passo da física, 60 por segundo).
+	_dig_shake += get_physics_process_delta_time()
 	var k := 1.0 - progress * 0.35
 	cap.scale = Vector3(k, k, k)
-	cap.rotation = Vector3(sin(_dig_shake * 9.0) * 0.06 * progress, 0.0, cos(_dig_shake * 7.0) * 0.06 * progress)
+	cap.rotation = Vector3(sin(_dig_shake * TAU * 12.5) * 0.06 * progress, 0.0,
+		cos(_dig_shake * TAU * 14.5) * 0.06 * progress)
 
 
 func reset_dig(ci: int) -> void:

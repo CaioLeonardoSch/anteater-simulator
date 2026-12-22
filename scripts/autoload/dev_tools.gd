@@ -25,6 +25,7 @@ extends Node
 ##   --open=N|all                 abre as câmaras do formigueiro N (ou de todos)
 ##   --allow-save                 deixa o bot salvar o jogo (teste)
 ##   --start=continue             continua o jogo salvo
+##   --recado=NOME                volta à situação de um recado do F1 (recados/); não salva nada
 ##   --start=slots                abre a tela dos jogos salvos
 ##   --slot=N                     usa o jogo salvo N (1 a 3)
 ##   --start=mode                 abre a escolha do modo (jogo novo)
@@ -72,6 +73,7 @@ extends Node
 var args: Dictionary = {}
 var start_mode: String = ""
 var autoplay := false
+var recado := ""
 var give := 0
 var buy: PackedStringArray = []
 var pose: PackedFloat32Array = []
@@ -132,6 +134,7 @@ func _ready() -> void:
 		return
 	start_mode = String(args.get("start", ""))
 	autoplay = args.has("autoplay")
+	recado = String(args.get("recado", ""))
 	give = int(args.get("give", "0"))
 	if args.has("buy"):
 		buy = String(args.buy).split(",", false)

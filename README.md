@@ -325,6 +325,9 @@ estilo:
   do cenário é desenhada hoje, o que refinar (por prioridade) e o prompt para
   uma sessão local com Blender e Godot. `tools/fotos_texturas.tscn` tira fotos
   de cada superfície sempre do mesmo lugar, para comparar antes e depois.
+- **[`docs/imagens-alvo.md`](docs/imagens-alvo.md)**: o roteiro e o prompt para
+  fazer no Blender uma imagem de referência da mata e outra do cupinzeiro por
+  dentro, antes de construir as duas no jogo.
 
 O **formigueiro** já foi gerado na Artlist (Hyper3D Rodin, com a geração 3D
 gratuita da conta) e está no seu histórico de lá. O download do `.glb` exige um
@@ -364,6 +367,12 @@ python3 tools/gen_audio.py
 python3 tools/gen_textures.py
 ```
 
+**Recados para o Claude (`F1`).** Rodando pelo editor do Godot, `F1` tira uma
+foto da tela, pausa e abre uma caixa: escreva o que está errado e aperte
+`Enter`. O recado fica em `recados/novos/`, com a foto e o jogo naquele
+instante. Depois, peça ao Claude Code no seu PC: "Resolva os recados de
+`recados/LEIA-ME.md`". No jogo exportado o `F1` não faz nada.
+
 Opções de teste (depois de `--` na linha de comando do Godot):
 
 ```bash
@@ -379,7 +388,8 @@ com `--timescale`, mantém o passo da física igual ao do jogo normal ·
 `--give=N` começa com N formigas · `--buy=lingua_segurar,garras_cavar` aprende
 habilidades · `--open=N|all` abre as câmaras · `--sniff=SEG` fareja nesse
 instante · `--growl` faz a barriga roncar mesmo pulando o menu ·
-`--focus=ID` abre a árvore já com uma habilidade escolhida · `--nohud` esconde a
+`--focus=ID` abre a árvore já com uma habilidade escolhida · `--recado=NOME` volta à situação
+de um recado do `F1`, sem salvar nada · `--nohud` esconde a
 interface (capturas limpas do cenário) ·
 `--captures=SEG:arquivo.png` tira
 capturas (numa janela de 1600x900) · `--quit` fecha depois · `--stats` mostra

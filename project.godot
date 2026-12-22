@@ -24,6 +24,7 @@ Settings="*res://scripts/autoload/settings.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 DevTools="*res://scripts/autoload/dev_tools.gd"
+Recados="*res://scripts/autoload/recados.gd"
 
 [debug]
 

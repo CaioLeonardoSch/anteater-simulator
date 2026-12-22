@@ -850,3 +850,7 @@ acertar a duração com testes.
 | 22/12/2026 | Fim da demo e jogo salvo | Quebrar o tronco apagava o jogo salvo | O jogo salvo fica, com a clareira limpa e o tronco esperando: dá para voltar e achar as fantasiadas que faltam. "Jogar de novo" pede um segundo clique, porque recomeça por cima dele |
 | 22/12/2026 | Proteção do jogo salvo | O arquivo era esvaziado antes de gravar; estragado, aparecia como "vazio" | Grava ao lado, confere e só então troca, guardando a versão anterior como cópia. Se nem a cópia abre, a tela diz "não foi possível abrir" e só deixa apagar. Se não der para salvar, um aviso aparece no canto |
 | 22/12/2026 | Formiga calma na mira | Mirar numa formiga calma sorteava de novo se ela fugia (35% andando, 70% correndo) | Quem é calma continua calma, na mira e na volta para casa; quem foge, foge sempre que você chega perto na mesma velocidade |
+| 22/12/2026 | Câmera em monitores rápidos | A câmera e a língua andavam nos 60 passos da física | Andam a cada quadro. Mira, alcance e fuga continuam nos passos da física |
+| 22/12/2026 | Clique com a língua ocupada | O clique valia 0,3 s e se perdia | Um clique fica guardado até a língua ficar livre; o ritmo máximo é o mesmo |
+| 22/12/2026 | Menus no controle | Nenhum botão confirmava nem voltava | A confirma e B volta (posições do Xbox) em todos os menus |
+| 22/12/2026 | Sons juntos | Rodízio de 14 tocadores: as mastigadas cortavam os sons de recompensa | Som longo nunca é cortado; o mesmo som não se empilha; o volume geral tem um teto |

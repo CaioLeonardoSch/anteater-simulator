@@ -17,12 +17,12 @@ e depois, e o Caio joga e aprova antes do próximo.
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
 | 1 | **Feito** (22/12; falta conferir no Windows). **Jogo salvo sem proteção.** O arquivo é esvaziado antes de gravar; se a luz cair nessa hora, a partida some e aparece como "vazio" | Gravar num arquivo temporário, guardar uma cópia e usar a cópia se o principal falhar; avisar se não gravou. O mesmo em `save.cfg` | `game_state.gd:1317` | M | código |
-| 2 | **O mapa fechado escuta o controle.** `Y` põe e tira marcador, e os analógicos movem o mapa escondido | Só ouvir quando o mapa está mesmo na tela | `map_view.gd:217` | P | código |
+| 2 | **Feito** (22/12). **O mapa fechado escuta o controle.** `Y` põe e tira marcador, e os analógicos movem o mapa escondido | Só ouvir quando o mapa está mesmo na tela | `map_view.gd:217` | P | código |
 | 3 | **Feito** (22/12). **O pulo e a saída do Tremor são mudos.** Pedem `step.wav`, que não existe (só `step_1` a `step_4`) | Usar as variações; avisar no editor quando faltar um som | `anteater.gd:924`, `1036` | P | código |
 | 4 | **Feito** (22/12). **Clique perdido no começo.** O clique vale 0,3 s, mas a língua leva 0,71 s | Guardar um clique até a língua ficar livre | `anteater.gd:260` | P | código |
-| 5 | **Som de comemoração cortado.** 14 tocadores em rodízio, sem olhar se o som acabou; vários "plim" iguais juntos | Usar um livre primeiro, reservar alguns para os sons longos, não empilhar o mesmo som, limitador no volume geral | `sfx.gd:71` | P | código |
-| 6 | **A tampa da câmara mal treme ao cavar**: erro na conta (o passo é quase uma volta inteira) | Tremor por tempo, crescendo; som junto com a batida das patas | `nest.gd:621` | P | código |
-| 7 | **Menus com controle travam:** `B` não volta, e o foco some depois de apagar um jogo | `B` volta em toda tela; devolver o foco; cancelar a troca de tecla ao sair | `main.gd:399`, `menus.gd:270` | P | código |
+| 5 | **Feito** (22/12). **Som de comemoração cortado.** 14 tocadores em rodízio, sem olhar se o som acabou; vários "plim" iguais juntos | Usar um livre primeiro, reservar alguns para os sons longos, não empilhar o mesmo som, limitador no volume geral | `sfx.gd:71` | P | código |
+| 6 | **Feito em parte** (22/12: a tampa treme; falta o som junto com as patas). **A tampa da câmara mal treme ao cavar**: erro na conta (o passo é quase uma volta inteira) | Tremor por tempo, crescendo; som junto com a batida das patas | `nest.gd:621` | P | código |
+| 7 | **Feito** (22/12). **Menus com controle travam:** `B` não volta, e o foco some depois de apagar um jogo | `B` volta em toda tela; devolver o foco; cancelar a troca de tecla ao sair | `main.gd:399`, `menus.gd:270` | P | código |
 
 ## Etapa 2: fluidez (o que mais muda a sensação)
 
@@ -54,17 +54,17 @@ que o PC do Caio: física das formigas, uns 7 ms por passo.
 | 18 | **Feito:** a inclinação era medida igual a 2 e a 30 m (12,2 para 4,9 ms no meio) | Falta ver com a janela aberta | `ant_swarm.gd` | P | medido |
 | 19 | **Formigas atrás da câmera são preparadas** como se aparecessem | Pular as de trás, com folga e sem perder sombras | `ant_swarm.gd:1404` | M | medir |
 | 20 | **A altura do chão passa por umas 7 funções** por formiga, a cada passo | Encurtar o caminho; as posições têm de sair idênticas | `ant_swarm.gd:190-218` | M | medir |
-| 21 | **Cada mordida percorre a tabela de habilidades** milhares de vezes | Um dicionário, montado uma vez | `game_state.gd:594` | P | medir |
+| 21 | **Feito** (22/12). **Cada mordida percorre a tabela de habilidades** milhares de vezes | Um dicionário, montado uma vez | `game_state.gd:594` | P | medir |
 | 22 | **Uns 1,2 MB de formigas vão à placa por quadro**, mesmo com poucas à vista | Listas que crescem conforme precisa | `ant_swarm.gd:1494` | P | medir |
 
 ## Etapa 5: beleza do mundo
 
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
-| 23 | **Folhas vistas por trás recebem a luz ao contrário** (cerca de metade), e a copa fica manchada | Desfazer a inversão no shader; reajustar a luz que atravessa. Testado numa cópia: as copas ganham volume | `foliage.gdshader` | P | ver |
+| 23 | **Feito** (22/12). **Folhas vistas por trás recebem a luz ao contrário** (cerca de metade), e a copa fica manchada | Desfazer a inversão no shader; reajustar a luz que atravessa. Testado numa cópia: as copas ganham volume | `foliage.gdshader` | P | ver |
 | 24 | **O capim parece espetado:** pé largo, cortado reto, sem sombra | Afinar e afundar o pé; depois, sombra só de perto na Alta e na Ultra | `props.gd:405`, `grass.gd:128` | P + M | ver |
-| 25 | **A rajada anda contra o vento**, no capim e na lagoa | Trocar o sentido; clarear de leve a ponta onde a rajada passa | `grass.gdshader:45`, `agua.gdshader:46` | P | ver |
-| 26 | **Flores caídas dos ipês fora do chão:** a altura é medida antes de girar a árvore | Medir depois do giro; não criar as do alto do paredão | `props.gd:160` | P | código |
+| 25 | **Feito** (22/12; falta ver o vento em movimento). **A rajada anda contra o vento**, no capim e na lagoa | Trocar o sentido; clarear de leve a ponta onde a rajada passa | `grass.gdshader:45`, `agua.gdshader:46` | P | ver |
+| 26 | **Feito** (22/12). **Flores caídas dos ipês fora do chão:** a altura é medida antes de girar a árvore | Medir depois do giro; não criar as do alto do paredão | `props.gd:160` | P | código |
 | 27 | **Céu e névoa podem mostrar faixas**, e o relevo do chão borra de perto | Ligar o `use_debanding`; filtro melhor no relevo | `world.gd:1046`, `terrain.gdshader:20` | P | ver |
 | 28 | **O capim troca de modelo em blocos de 16 m**, às vezes a 2,7 m de você | Blocos menores perto, com margem na troca | `grass.gd:8` | P | ver |
 

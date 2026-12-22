@@ -50,6 +50,7 @@ var ipe_cards: ShaderMaterial
 var ipe_roxo_core: ShaderMaterial
 var ipe_roxo_cards: ShaderMaterial
 var ipe_ground: ShaderMaterial
+var ipe_roxo_ground: ShaderMaterial
 var clay: ShaderMaterial
 var rock: ShaderMaterial
 var cliff: ShaderMaterial
@@ -145,6 +146,14 @@ func _init() -> void:
 	ipe_roxo_cards.set_shader_parameter("throat_color", Color(0.32, 0.08, 0.22))
 	ipe_ground = ipe_cards.duplicate()
 	ipe_ground.set_shader_parameter("sway", 0.0)
+	# As roxas caídas são mais apagadas que as da copa: deitadas no sol, com a mesma
+	# cor e a luz que atravessa a pétala, pareciam tinta rosa no chão.
+	ipe_roxo_ground = ipe_roxo_cards.duplicate()
+	ipe_roxo_ground.set_shader_parameter("sway", 0.0)
+	ipe_roxo_ground.set_shader_parameter("backlight_amount", 0.15)
+	ipe_roxo_ground.set_shader_parameter("color_dark", Color(0.42, 0.24, 0.36))
+	ipe_roxo_ground.set_shader_parameter("color_light", Color(0.72, 0.50, 0.64))
+	ipe_roxo_ground.set_shader_parameter("color_tip", Color(0.88, 0.74, 0.80))
 
 	# Cupinzeiros: estampa de barro seco feita no Blender (granulado, caneluras
 	# verticais da chuva, rachaduras finas e furinhos), no mesmo shader dos

@@ -174,10 +174,7 @@ static func _fallen_flowers(rng: RandomNumberGenerator, yellow: bool, mats) -> M
 		var i2 := b.add_vertex(p + x + z, Vector3.UP, Vector2(1, 1))
 		var i3 := b.add_vertex(p - x + z, Vector3.UP, Vector2(0, 1))
 		b.add_quad(i0, i3, i2, i1)
-	var mat: Material = mats.ipe_ground
-	if not yellow:
-		mat = mats.ipe_roxo_cards.duplicate()
-		mat.set_shader_parameter("sway", 0.0)
+	var mat: Material = mats.ipe_ground if yellow else mats.ipe_roxo_ground
 	var mi := MeshInstance3D.new()
 	mi.name = "FallenFlowers"
 	mi.mesh = b.commit(null, mat)

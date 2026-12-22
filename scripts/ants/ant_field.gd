@@ -43,8 +43,9 @@ const WORKER_SIZE := 0.15
 const TRAIL_SPEED := 0.7
 ## Igual à da trilha.
 const ROAM_SPEED := TRAIL_SPEED
-## Velocidade que o shader usa no passo das que passeiam (m/s).
-const ROAM_GAIT_SPEED := 0.55
+## Quanto a formiga anda (tamanhos de corpo) por radiano do passo; igual no
+## shader. Combina com leg_reach (ant_anim.gdshaderinc): o pé de apoio não patina.
+const GAIT_STEP := 0.14
 ## Chance de uma formiga aparecer de chapéu de Natal (0,00625%).
 const HAT_CHANCE := 0.0000625
 ## Some no buraco (trilha: perto do olheiro; passeio: perto da câmara).
@@ -795,8 +796,23 @@ func lateral_of(ci: int, i: int) -> float:
 func gait_of(ci: int, i: int) -> float:
 	var ch := chunks[ci]
 	var o := i * STRIDE
-	var walk := ch.buf[o + 10] if ch.kind == TRAIL else ROAM_GAIT_SPEED
-	return time * walk / (ch.buf[o + 5] * 0.32) + ch.buf[o + 6]
+	var b := ch.buf
+	var seed := b[o + 6]
+	if ch.kind == TRAIL:
+		return time * b[o + 10] / (b[o + 5] * GAIT_STEP) + seed
+	# No passeio, o caminho já andado desde que saiu da câmara.
+	var c := b[o + 4] + time * b[o + 3]
+	var cyc := floorf(c)
+	var u := c - cyc
+	var w := u * 12.566 + seed * 0.05
+	var cu := cos(TAU * u)
+	var su := sin(TAU * u)
+	var turn := absf(b[o + 11])
+	var sw := sin(w)
+	var walked := (2.38 + 0.214 * turn) * u + (0.824 - 0.209 * turn) * su * 0.159155 \
+		+ signf(b[o + 11]) * ((0.101 + 0.455 * turn) * sw * 0.0795775 \
+		- 0.876 * 0.159155 * (sw * cu * 2.0 - cos(w) * su) / 3.0)
+	return b[o + 2] * (0.75 + 0.25 * sin(cyc * 2.1 + seed * 0.013)) * walked / (b[o + 5] * GAIT_STEP) + seed
 
 
 ## Tom da cor da formiga (multiplica).

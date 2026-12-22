@@ -8,7 +8,9 @@
 //   estado: 0 andando, 1 tonta (de barriga para cima), 2 voando
 //   semente: 0..1023, fixa para cada formiga (cada uma tem o seu jeito)
 
-uniform float leg_swing = 0.42;
+// Quanto o pé vai para a frente e para trás do quadril (tamanhos de corpo). Com
+// AntField.GAIT_STEP, faz o pé de apoio ficar parado no chão: mude os dois juntos.
+uniform float leg_reach = 0.2;
 uniform float leg_lift = 0.32;
 uniform float body_bob = 0.012;
 
@@ -47,10 +49,19 @@ void ant_parts(inout vec3 v, inout vec3 n, vec4 c0, vec4 c1, float gait, float s
 	float side = c1.z;
 	if (part == 1) {
 		float ph = g + c1.y;
-		float swing = sin(ph) * leg_swing * side * (1.0 - flying * 0.8);
+		// Meia volta no chão, indo para trás em linha reta e na velocidade em
+		// que o corpo avança (o pé não patina), e meia no ar, voltando.
+		float half_turn = mod(ph + 1.5707963, 6.2831853) / 3.14159265;
+		float back = half_turn < 1.0 ? 1.0 - 2.0 * half_turn * half_turn * (3.0 - 2.0 * half_turn)
+			: 2.0 * half_turn - 3.0;
+		float swing = back * leg_reach * (1.0 - flying * 0.8);
 		float lift = max(0.0, cos(ph)) * leg_lift * (1.0 - flying) - flying * 0.5;
-		mat3 r = ant_rot_z(lift * side) * ant_rot_y(swing);
-		v = pivot + r * (v - pivot);
+		// Do quadril (parado) ao pé (anda tudo).
+		vec3 leg = v - pivot;
+		leg.z += swing * clamp(leg.x * side / 0.36, 0.0, 1.0);
+		n.x -= n.z * swing * side / 0.36;
+		mat3 r = ant_rot_z(lift * side);
+		v = pivot + r * leg;
 		n = r * n;
 	} else if (part == 2) {
 		float a = sin(time * 3.1 + id * 0.77 + side) * 0.22 + stunned * sin(time * 17.0 + side) * 0.3;
@@ -59,7 +70,7 @@ void ant_parts(inout vec3 v, inout vec3 n, vec4 c0, vec4 c1, float gait, float s
 		v = pivot + r * (v - pivot);
 		n = r * n;
 	} else if (part == 3) {
-		mat3 r = ant_rot_z(sin(g * 0.5) * 0.07);
+		mat3 r = ant_rot_z(sin(g * 0.25) * 0.07);
 		v = pivot + r * (v - pivot) * step(0.5, carry);
 		n = r * n;
 	} else if (part == 4) {
@@ -76,7 +87,7 @@ void ant_parts(inout vec3 v, inout vec3 n, vec4 c0, vec4 c1, float gait, float s
 	} else if (part == 6 || part == 8) {
 		// Chapéu de Natal (só nas formigas sorteadas) e as peças soltas das
 		// fantasias (penas, cartola): balançam com o passo.
-		mat3 r = ant_rot_x(sin(g * 0.5) * 0.12) * ant_rot_z(sin(g * 0.5 + 1.3) * 0.08);
+		mat3 r = ant_rot_x(sin(g * 0.25) * 0.12) * ant_rot_z(sin(g * 0.25 + 1.3) * 0.08);
 		v = pivot + r * (v - pivot) * step(0.5, hat);
 		n = r * n;
 	} else if (part == 7) {
@@ -84,7 +95,7 @@ void ant_parts(inout vec3 v, inout vec3 n, vec4 c0, vec4 c1, float gait, float s
 		v = pivot + (v - pivot) * step(0.5, hat);
 	}
 	if (part != 1) {
-		v.y += sin(g * 2.0) * body_bob * (1.0 - stunned);
+		v.y += sin(g) * body_bob * (1.0 - stunned);
 	}
 }
 

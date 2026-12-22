@@ -94,6 +94,10 @@ const PANIC_SPEED := [1.8, 0.0, 2.2]
 const SCARE_CHANCE := 0.2
 const SCARE_SPEED := 0.6
 const CHAMBER_SPEED := 0.32
+## Passo mais rápido das patas (rad/s; 9,5 passos por segundo). Fugindo, elas
+## precisariam de mais que isso para não patinar nada, mas a 60 quadros por
+## segundo virariam um borrão.
+const GAIT_MAX := 60.0
 const QUEEN_SPEED := 0.05
 ## Buracos das câmaras: quanto a formiga afunda até sumir (m), quanto tempo
 ## leva para sair (s), quanto ela inclina (rad) e a chance, por segundo, de uma
@@ -559,7 +563,7 @@ func _update_emerge(i: int, delta: float) -> void:
 	pos[i] = Vector3(p2.x, lerpf(h.y - HOLE_SINK, _home_surface(i, p2.x, p2.y), e), p2.y)
 	pitch[i] = DIVE_PITCH * (1.0 - e)
 	yaw[i] = atan2(-out.x, -out.y)
-	gait[i] += speed[i] * 1.5 * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, speed[i] * 1.5, delta)
 	if timer[i] >= 1.0:
 		mode[i] = Mode.CHAMBER
 		pitch[i] = 0.0
@@ -585,7 +589,7 @@ func _update_enter(i: int, delta: float) -> void:
 	var y := _home_surface(i, p2.x, p2.y)
 	pos[i] = Vector3(p2.x, lerpf(y, h.y - HOLE_SINK, sink), p2.y)
 	pitch[i] = -DIVE_PITCH * sink
-	gait[i] += sp * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, sp, delta)
 	if d <= 0.015:
 		_went_in(i)
 
@@ -931,7 +935,12 @@ func _update_trail(i: int, delta: float) -> void:
 		y += 0.35 + sin(_time * 2.2 + rnd[i] * 9.0) * 0.12
 	pos[i] = Vector3(p2.x, y, p2.y)
 	yaw[i] = lerp_angle(yaw[i], atan2(-fwd.x, -fwd.y), minf(delta * 10.0, 1.0))
-	gait[i] += sp * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, sp, delta)
+
+
+## As patas acompanham a velocidade `v` (m/s) da formiga, até GAIT_MAX.
+func _walk(i: int, v: float, delta: float) -> void:
+	gait[i] += minf(v / (SIZE[kind[i]] * (0.92 + rnd[i] * 0.16) * AntField.GAIT_STEP), GAIT_MAX) * delta
 
 
 func _update_free(i: int, delta: float) -> void:
@@ -956,7 +965,7 @@ func _update_free(i: int, delta: float) -> void:
 	pos[i] = Vector3(p2.x, y, p2.y)
 	if v.length_squared() > 0.0001:
 		yaw[i] = lerp_angle(yaw[i], atan2(-v.x, -v.y), minf(delta * 12.0, 1.0))
-	gait[i] += v.length() * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, v.length(), delta)
 	timer[i] -= delta
 	if timer[i] <= 0.0:
 		_start_return(i)
@@ -1003,7 +1012,7 @@ func _update_return(i: int, delta: float) -> void:
 		y += 0.4
 	pos[i] = Vector3(p2.x, y, p2.y)
 	yaw[i] = lerp_angle(yaw[i], atan2(-v.x, -v.y), minf(delta * 10.0, 1.0))
-	gait[i] += v.length() * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, v.length(), delta)
 	if on_trail:
 		# Vai avançando o ponto-alvo para não voltar para trás.
 		var t = trails[trail_id[i]]
@@ -1027,7 +1036,7 @@ func _update_homing(i: int, delta: float) -> void:
 	var v := (p2 - was) / delta
 	pos[i] = Vector3(p2.x, _home_surface(i, p2.x, p2.y), p2.y)
 	yaw[i] = lerp_angle(yaw[i], atan2(-v.x, -v.y), minf(delta * 10.0, 1.0))
-	gait[i] += sp * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, sp, delta)
 
 
 ## Na mira da Língua Certeira: continua no caminho de campo dela.
@@ -1080,7 +1089,7 @@ func _update_chamber(i: int, delta: float, threat: Vector2) -> void:
 	pos[i] = Vector3(p2.x, _home_surface(i, p2.x, p2.y), p2.y)
 	if v.length_squared() > 0.000001:
 		yaw[i] = lerp_angle(yaw[i], atan2(-v.x, -v.y), minf(delta * (2.0 if queen else 8.0), 1.0))
-	gait[i] += v.length() * delta / (SIZE[kind[i]] * 0.32)
+	_walk(i, v.length(), delta)
 	# De vez em quando volta para dentro por um buraco da câmara (e outra sai).
 	var roll := randf()
 	if not queen and half <= 0.0 and roll < delta * PEEK_ENTER_CHANCE and roll < delta * _enter_chance(i, p2):

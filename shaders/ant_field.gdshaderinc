@@ -27,6 +27,8 @@ uniform float props_size = 64.0;
 // (xyz, raio) e um texel com (até onde sobe, raio do pé, alcance, começo da subida).
 uniform sampler2D trunk_tex : filter_linear, repeat_disable;
 uniform sampler2D trunk_data : filter_nearest, repeat_disable;
+// Igual a GAIT_STEP em ant_field.gd.
+const float GAIT_STEP = 0.14;
 uniform float trail_step = 0.25;
 uniform int field_kind = 0;
 // Relógio das formigas e a câmera do jogador (para o nível de detalhe).
@@ -182,7 +184,7 @@ float field_ant(mat4 m, mat4 view, vec4 c0, vec4 c1, vec4 ic, inout vec3 vtx, in
 		fwd = along * dir;
 		carry = dir < 0.0 ? leaf : 0.0;
 		hidden = s < 0.2 || s > len + 0.2;
-		gait = t * f10 / (size * 0.32) + seed;
+		gait = t * f10 / (size * GAIT_STEP) + seed;
 	} else {
 		float c = f4 + t * f3;
 		float cyc = floor(c);
@@ -245,7 +247,17 @@ float field_ant(mat4 m, mat4 view, vec4 c0, vec4 c1, vec4 ic, inout vec3 vtx, in
 			up = normalize(mix(up, cside, smoothstep(0.0, 0.12, clift)));
 			pos = cp;
 		}
-		gait = t * 0.55 / (size * 0.32) + seed;
+		// Caminho já andado neste passeio (o comprimento da curva acima, com 9% de
+		// erro na velocidade): as patas seguem a velocidade de verdade. Entre um
+		// passeio e outro o passo pula, mas ela está dentro do buraco.
+		float cu = cos(6.2831853 * u);
+		float su = sin(6.2831853 * u);
+		float turn = abs(f11);
+		float sw = sin(w);
+		float walked = (2.38 + 0.214 * turn) * u + (0.824 - 0.209 * turn) * su * 0.159155
+			+ sign(f11) * ((0.101 + 0.455 * turn) * sw * 0.0795775
+			- 0.876 * 0.159155 * (sw * cu * 2.0 - cos(w) * su) / 3.0);
+		gait = reach * walked / (size * GAIT_STEP) + seed;
 	}
 	vec3 Fr = fwd - up * dot(fwd, up);
 	if (dot(Fr, Fr) < 1e-6) {

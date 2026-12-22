@@ -40,10 +40,11 @@ void vertex() {
 }
 
 void fragment() {
-	// Ondinhas: duas leituras andando em direções diferentes, mais fortes com vento.
+	// Ondinhas: duas leituras andando em direções diferentes (a maior, com o
+	// vento), mais fortes com vento.
 	vec2 w = length(wind_dir) > 0.01 ? normalize(wind_dir) : vec2(0.8, 0.6);
 	float spd = ripple_speed * (0.6 + wind_strength);
-	vec2 ua = (wpos.xz + w * TIME * spd) / ripple_size_a;
+	vec2 ua = (wpos.xz - w * TIME * spd) / ripple_size_a;
 	vec2 ub = (wpos.xz - vec2(-w.y, w.x) * TIME * spd * 0.6) / ripple_size_b + 0.37;
 	vec2 na = texture(ripple_tex, ua).rg * 2.0 - 1.0;
 	vec2 nb = texture(ripple_tex, ub).rg * 2.0 - 1.0;

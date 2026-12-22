@@ -30,6 +30,8 @@ varying vec3 vworld;
 varying float vt;
 varying float vseed;
 varying float vtuft;
+// 0..1: quanto a rajada está passando nesta touceira.
+varying float vgust;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -41,8 +43,10 @@ void vertex() {
 	vtuft = fract(sin(dot(origin.xz, vec2(12.9898, 78.233))) * 43758.5453);
 
 	float t = TIME;
-	vec2 wuv = origin.xz * 0.03 + wind_dir * t * 0.05;
+	// (com "menos", as manchas do ruído andam para onde o vento sopra)
+	vec2 wuv = origin.xz * 0.03 - wind_dir * t * 0.05;
 	float gust = textureLod(noise_tex, wuv, 0.0).r;
+	vgust = smoothstep(0.5, 0.8, gust) * clamp(wind_strength, 0.0, 1.0);
 	float wave = sin(t * 1.9 + dot(origin.xz, vec2(0.45, 0.31)) + vrand * 6.28) * 0.3;
 	float sway = (wave + (gust - 0.4) * 1.6) * wind_strength;
 	float bend = vh * vh;
@@ -99,6 +103,8 @@ void fragment() {
 	float head = smoothstep(0.55, 0.68, ft);
 	vec3 seed_col = mix(straw_color * 0.85, mix(seed_color, straw_color, edge * 0.7), head);
 	col = mix(col, seed_col * (0.85 + ftu * 0.3), fs);
+	// A rajada clareia de leve as pontas: a onda de vento aparece no campo.
+	col *= 1.0 + 0.09 * clamp(vgust, 0.0, 1.0) * smoothstep(0.35, 1.0, fh);
 	ALBEDO = col;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.3;

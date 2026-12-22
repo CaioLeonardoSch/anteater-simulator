@@ -21,7 +21,7 @@ e depois, e o Caio joga e aprova antes do próximo.
 | 3 | **Feito** (22/12). **O pulo e a saída do Tremor são mudos.** Pedem `step.wav`, que não existe (só `step_1` a `step_4`) | Usar as variações; avisar no editor quando faltar um som | `anteater.gd:924`, `1036` | P | código |
 | 4 | **Feito** (22/12). **Clique perdido no começo.** O clique vale 0,3 s, mas a língua leva 0,71 s | Guardar um clique até a língua ficar livre | `anteater.gd:260` | P | código |
 | 5 | **Feito** (22/12). **Som de comemoração cortado.** 14 tocadores em rodízio, sem olhar se o som acabou; vários "plim" iguais juntos | Usar um livre primeiro, reservar alguns para os sons longos, não empilhar o mesmo som, limitador no volume geral | `sfx.gd:71` | P | código |
-| 6 | **Feito em parte** (22/12: a tampa treme; falta o som junto com as patas). **A tampa da câmara mal treme ao cavar**: erro na conta (o passo é quase uma volta inteira) | Tremor por tempo, crescendo; som junto com a batida das patas | `nest.gd:621` | P | código |
+| 6 | **Feito** (22/12; falta sentir no computador). **A tampa da câmara mal treme ao cavar**: erro na conta (o passo é quase uma volta inteira) | Tremor por tempo, crescendo; som junto com a batida das patas | `nest.gd:621` | P | código |
 | 7 | **Feito** (22/12). **Menus com controle travam:** `B` não volta, e o foco some depois de apagar um jogo | `B` volta em toda tela; devolver o foco; cancelar a troca de tecla ao sair | `main.gd:399`, `menus.gd:270` | P | código |
 
 ## Etapa 2: fluidez (o que mais muda a sensação)
@@ -29,10 +29,10 @@ e depois, e o Caio joga e aprova antes do próximo.
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
 | 8 | **Feito** (22/12). **A câmera anda e gira só 60 vezes por segundo.** Num monitor de 120 ou 144 Hz o mundo vai aos pulinhos, mesmo com FPS alto | Girar a cada quadro e suavizar a posição entre os passos da física | `anteater.gd:263-338` | M | código |
-| 9 | **As formigas que fogem tremem** (60 vezes por segundo), ao lado das de trilha, que são lisas | O mesmo com as simuladas, depois do 8 | `ant_swarm.gd:1404` | M | código |
-| 10 | **Feito em parte** (22/12: a ponta já é desenhada a cada quadro; falta o tempo da ida). **A língua chega e espera** uns 80 ms parada antes de grudar | Ida mais curta (testar 0,14 e 0,18 s), sem mudar as lambidas por segundo; ponta desenhada a cada quadro | `anteater.gd:522-563` | M | ver |
-| 11 | **O pulo falha** se apertado pouco antes do chão, e cai sem peso | Guardar o aperto 0,12 s, tolerar 0,1 s fora do chão; pouso com som e leve afundada | `anteater.gd:309-325` | P | ver |
-| 12 | **O tremor da câmera muda com o FPS** e não obedece à opção de balanço | Tremor suave de ritmo fixo, ligado à opção | `anteater.gd:379` | P | código |
+| 9 | **Feito** (22/12; falta sentir no computador). **As formigas que fogem tremem** (60 vezes por segundo), ao lado das de trilha, que são lisas | O mesmo com as simuladas, depois do 8 | `ant_swarm.gd:1404` | M | código |
+| 10 | **Feito** (22/12; falta sentir no computador). **A língua chega e espera** uns 80 ms parada antes de grudar | Ida mais curta (testar 0,14 e 0,18 s), sem mudar as lambidas por segundo; ponta desenhada a cada quadro | `anteater.gd:522-563` | M | ver |
+| 11 | **Feito** (22/12; falta sentir no computador). **O pulo falha** se apertado pouco antes do chão, e cai sem peso | Guardar o aperto 0,12 s, tolerar 0,1 s fora do chão; pouso com som e leve afundada | `anteater.gd:309-325` | P | ver |
+| 12 | **Feito** (22/12; falta sentir no computador). **O tremor da câmera muda com o FPS** e não obedece à opção de balanço | Tremor suave de ritmo fixo, ligado à opção | `anteater.gd:379` | P | código |
 
 ## Etapa 3: as formigas de perto
 
@@ -83,9 +83,9 @@ Falta uma medição num PC fraco: sem ela, os valores são chute.
 
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
-| 33 | **Errar não tem resposta**, e no acerto nada aparece no ponto do toque | Toque baixinho e grãos de terra no chão; respingo pequeno no acerto | `anteater.gd:655` | M | ver |
+| 33 | **Feito** (22/12; falta sentir no computador). **Errar não tem resposta**, e no acerto nada aparece no ponto do toque | Toque baixinho e grãos de terra no chão; respingo pequeno no acerto | `anteater.gd:655` | M | ver |
 | 34 | **Comer 8 ou 40 soa igual** | Tom subindo de leve na sequência; estalinhos na lambida grande. Sem multiplicador | `anteater.gd:797` | M | ver |
-| 35 | **Cavar não solta terra**, só no estouro final | Torrões a cada batida das patas | `dirt_fx.gd` | M | ver |
+| 35 | **Feito** (22/12; falta sentir no computador). **Cavar não solta terra**, só no estouro final | Torrões a cada batida das patas | `dirt_fx.gd` | M | ver |
 | 36 | **Música e ambiente repetem a cada 22 s** (umas 52 vezes em 20 min) | Pássaros soltos, trechos de violão alternados com pausas | `sfx.gd:80`, `tools/gen_audio.py` | M | ver |
 
 ## Etapa 8: controle e Steam Deck

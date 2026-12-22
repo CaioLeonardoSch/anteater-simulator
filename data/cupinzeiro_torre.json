@@ -1,0 +1,204 @@
+{
+ "_leia": "O cupinzeiro gigante por dentro (docs/plantas-cupinzeiro.md). Metros e graus; ângulo 0 = norte, no sentido do relógio. As salas dividem o anel entre a galeria e a chaminé em partes iguais; a 1ª é o salão do tema, com passagem para a chaminé. Proposta: ainda não aprovada.",
+ "entrada": 217,
+ "primeira_sala": 235,
+ "altura_andar": 6,
+ "pe_direito": 4.5,
+ "espessura_entre_salas": 0.8,
+ "andares": [
+  {
+   "andar": 1,
+   "tema": "Galerias de terra",
+   "piso": 0,
+   "raio": 25,
+   "parede": 2.0,
+   "galeria": 3.5,
+   "chamine": 3.0,
+   "insetos": 8600,
+   "rampa": {"comeco": 20.0, "arco": 65, "inclinacao": 14},
+   "janelas": [285, 340, 150],
+   "salas": [
+    {"id": "1.1", "salao": true, "insetos": 1400},
+    {"id": "1.2", "salao": false, "insetos": 800},
+    {"id": "1.3", "salao": false, "insetos": 800},
+    {"id": "1.4", "salao": false, "insetos": 800},
+    {"id": "1.5", "salao": false, "insetos": 800},
+    {"id": "1.6", "salao": false, "insetos": 800},
+    {"id": "1.7", "salao": false, "insetos": 800},
+    {"id": "1.8", "salao": false, "insetos": 800},
+    {"id": "1.9", "salao": false, "insetos": 800},
+    {"id": "1.10", "salao": false, "insetos": 800}
+   ]
+  },
+  {
+   "andar": 2,
+   "tema": "Depósito de capim",
+   "piso": 6,
+   "raio": 24,
+   "parede": 1.9,
+   "galeria": 3.38,
+   "chamine": 2.88,
+   "insetos": 10000,
+   "rampa": {"comeco": 20.0, "arco": 63, "inclinacao": 15},
+   "janelas": [225, 285, 340, 150],
+   "salas": [
+    {"id": "2.1", "salao": true, "insetos": 2000},
+    {"id": "2.2", "salao": false, "insetos": 1000},
+    {"id": "2.3", "salao": false, "insetos": 1000},
+    {"id": "2.4", "salao": false, "insetos": 1000},
+    {"id": "2.5", "salao": false, "insetos": 1000},
+    {"id": "2.6", "salao": false, "insetos": 1000},
+    {"id": "2.7", "salao": false, "insetos": 1000},
+    {"id": "2.8", "salao": false, "insetos": 1000},
+    {"id": "2.9", "salao": false, "insetos": 1000}
+   ]
+  },
+  {
+   "andar": 3,
+   "tema": "Berçário",
+   "piso": 12,
+   "raio": 22.5,
+   "parede": 1.8,
+   "galeria": 3.26,
+   "chamine": 2.76,
+   "insetos": 11700,
+   "rampa": {"comeco": 20.0, "arco": 63, "inclinacao": 16},
+   "janelas": [225, 285, 340, 150],
+   "salas": [
+    {"id": "3.1", "salao": true, "insetos": 2600},
+    {"id": "3.2", "salao": false, "insetos": 1300},
+    {"id": "3.3", "salao": false, "insetos": 1300},
+    {"id": "3.4", "salao": false, "insetos": 1300},
+    {"id": "3.5", "salao": false, "insetos": 1300},
+    {"id": "3.6", "salao": false, "insetos": 1300},
+    {"id": "3.7", "salao": false, "insetos": 1300},
+    {"id": "3.8", "salao": false, "insetos": 1300}
+   ]
+  },
+  {
+   "andar": 4,
+   "tema": "Soldados",
+   "piso": 18,
+   "raio": 21,
+   "parede": 1.7,
+   "galeria": 3.14,
+   "chamine": 2.64,
+   "insetos": 13700,
+   "rampa": {"comeco": 20.0, "arco": 63, "inclinacao": 17},
+   "janelas": [225, 285, 340, 150],
+   "salas": [
+    {"id": "4.1", "salao": true, "insetos": 3500},
+    {"id": "4.2", "salao": false, "insetos": 1700},
+    {"id": "4.3", "salao": false, "insetos": 1700},
+    {"id": "4.4", "salao": false, "insetos": 1700},
+    {"id": "4.5", "salao": false, "insetos": 1700},
+    {"id": "4.6", "salao": false, "insetos": 1700},
+    {"id": "4.7", "salao": false, "insetos": 1700}
+   ]
+  },
+  {
+   "andar": 5,
+   "tema": "Chaminés",
+   "piso": 24,
+   "raio": 19.5,
+   "parede": 1.6,
+   "galeria": 3.02,
+   "chamine": 2.52,
+   "insetos": 16100,
+   "rampa": {"comeco": 20.0, "arco": 65, "inclinacao": 18},
+   "janelas": [225, 285, 340, 150],
+   "salas": [
+    {"id": "5.1", "salao": true, "insetos": 4600},
+    {"id": "5.2", "salao": false, "insetos": 2300},
+    {"id": "5.3", "salao": false, "insetos": 2300},
+    {"id": "5.4", "salao": false, "insetos": 2300},
+    {"id": "5.5", "salao": false, "insetos": 2300},
+    {"id": "5.6", "salao": false, "insetos": 2300}
+   ]
+  },
+  {
+   "andar": 6,
+   "tema": "Larvas que brilham",
+   "piso": 30,
+   "raio": 18,
+   "parede": 1.5,
+   "galeria": 2.9,
+   "chamine": 2.4,
+   "insetos": 18800,
+   "rampa": {"comeco": 20.0, "arco": 66, "inclinacao": 19},
+   "janelas": [225, 285, 340],
+   "salas": [
+    {"id": "6.1", "salao": true, "insetos": 6200},
+    {"id": "6.2", "salao": false, "insetos": 3150},
+    {"id": "6.3", "salao": false, "insetos": 3150},
+    {"id": "6.4", "salao": false, "insetos": 3150},
+    {"id": "6.5", "salao": false, "insetos": 3150}
+   ]
+  },
+  {
+   "andar": 7,
+   "tema": "Alados",
+   "piso": 36,
+   "raio": 16.5,
+   "parede": 1.4,
+   "galeria": 2.78,
+   "chamine": 2.28,
+   "insetos": 22000,
+   "rampa": {"comeco": 20.0, "arco": 69, "inclinacao": 20},
+   "janelas": [225, 285, 340],
+   "salas": [
+    {"id": "7.1", "salao": true, "insetos": 8800},
+    {"id": "7.2", "salao": false, "insetos": 4400},
+    {"id": "7.3", "salao": false, "insetos": 4400},
+    {"id": "7.4", "salao": false, "insetos": 4400}
+   ]
+  },
+  {
+   "andar": 8,
+   "tema": "Varandas ao vento",
+   "piso": 42,
+   "raio": 14.5,
+   "parede": 1.3,
+   "galeria": 2.66,
+   "chamine": 2.16,
+   "insetos": 25700,
+   "rampa": {"comeco": 20.0, "arco": 75, "inclinacao": 21},
+   "janelas": [215, 240, 265, 290, 315, 340, 150],
+   "salas": [
+    {"id": "8.1", "salao": true, "insetos": 12900},
+    {"id": "8.2", "salao": false, "insetos": 6400},
+    {"id": "8.3", "salao": false, "insetos": 6400}
+   ]
+  },
+  {
+   "andar": 9,
+   "tema": "Antecâmara",
+   "piso": 48,
+   "raio": 12.5,
+   "parede": 1.2,
+   "galeria": 2.54,
+   "chamine": 2.04,
+   "insetos": 30100,
+   "rampa": {"comeco": 20.0, "arco": 85, "inclinacao": 22},
+   "janelas": [225, 285, 340],
+   "salas": [
+    {"id": "9.1", "salao": true, "insetos": 20050},
+    {"id": "9.2", "salao": false, "insetos": 10050}
+   ]
+  },
+  {
+   "andar": 10,
+   "tema": "Rainha-mãe",
+   "piso": 54,
+   "raio": 10.5,
+   "parede": 1.1,
+   "galeria": 2.42,
+   "chamine": 1.92,
+   "insetos": 35300,
+   "janelas": [0, 45, 90, 135, 180, 225, 270, 315],
+   "salas": [
+    {"id": "10.1", "salao": true, "insetos": 35300, "rainha_mae": 1000}
+   ]
+  }
+ ]
+}

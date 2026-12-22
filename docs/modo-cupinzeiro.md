@@ -455,6 +455,10 @@ no tempo de cada marco), e capturas do menu, do mapa e da árvore.
 
 ## 9. Etapas, com o que conferir
 
+**B0, em 22/12/2026:** as plantas e os preços estão propostos em
+[`plantas-cupinzeiro.md`](plantas-cupinzeiro.md), à espera da aprovação do
+Caio. O teste de peso (B2) já foi feito: seção 15.
+
 | Etapa | O que entra | Pronto quando (dá para conferir) | Tamanho |
 |---|---|---|---|
 | **B0. Plantas** | A planta da área (zonas, ninhos, árvores-ninho, troncos, murundus) e a do cupinzeiro (andares, salas, rampa), em dados; quantos insetos em cada ninho; os preços e os marcos dos três nós novos | O Caio aprova as duas plantas e os preços | P |

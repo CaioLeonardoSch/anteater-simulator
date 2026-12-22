@@ -866,3 +866,8 @@ acertar a duração com testes.
 | 22/12/2026 | Música e ambiente | Uma volta de 22 s, sem parar | Quatro trechos de violão em ordem sorteada, com 10 a 25 s de pausa; pássaros e cigarras soltos; só vento e grilos em volta (32 s) |
 | 22/12/2026 | Patas das formigas | O pé escorregava uns 3/4 do caminho | O pé de apoio fica parado no chão; o passo segue a velocidade, até 9,5 por segundo (na fuga ainda escorrega um pouco) |
 | 22/12/2026 | Volta para casa | Atravessavam árvores e arbustos; fugindo de dentro de um, saltavam até 1,3 m | Contornam, sempre pelo mesmo lado; de dentro, saem a no máximo 3 m/s |
+| 22/12/2026 | Qualidade em PC com vídeo integrado | Abria na Média, quase tão pesada quanto a Alta | Abre na Baixa; Baixa e Média desenham formigas mais simples de longe, com a opção "Detalhe das formigas" |
+| 22/12/2026 | Mira no controle | A câmera já virava rápido com o analógico perto do centro | Vira devagar perto do centro; no máximo, a mesma velocidade de antes |
+| 22/12/2026 | Vibração do controle | Não havia | Curta no acerto, ao cavar e no pouso alto; forte no Tremor e ao abrir a câmara. Dá para desligar |
+| 22/12/2026 | Dicas no controle | Sempre com teclas do teclado | O botão do último aparelho usado, trocando na hora |
+| 22/12/2026 | Letras e tamanho do HUD | Até 9 px em 1280×720, tamanho único | No mínimo 13 px (menos só em janelas muito pequenas); HUD em 90, 100, 115 ou 130% |

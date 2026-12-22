@@ -77,7 +77,7 @@ Falta uma medição num PC fraco: sem ela, os valores são chute.
 | 29 | **Feito** (22/12; ganho não medido, falta a placa). Mais leve só na Baixa: na Média deixava uma trama no chão, e na Ultra mais não se notava. **A suavização da sombra é igual da Baixa à Ultra** | Um nível por preset | `world.gd:1032` | P | medir |
 | 30 | **Feito** (22/12). **Na Baixa a sombra acaba a 35 m**, numa clareira de uns 50 m | Ir até 55 m, pago pelo 29 | `world.gd:1040` | P | ver |
 | 31 | **Testado, não aplicado** (22/12). Na força certa quase não se vê, e forte vira mancha lisa. O escuro vem mais da cor do chão e da sombra do paredão. **Onde o capim termina o chão fica escuro** (anel em volta do jogador) | O chão puxa para a cor do capim com a distância | `terrain.gdshader:101` | M | ver |
-| 32 | **Vídeo integrado abre na Média**, quase igual à Alta | Abrir na Baixa; separar mais os presets | `settings.gd:31` | M | medir |
+| 32 | **Feito** (22/12; falta medir num PC com vídeo integrado). **Vídeo integrado abre na Média**, quase igual à Alta | Abrir na Baixa; separar mais os presets | `settings.gd:31` | M | medir |
 
 ## Etapa 7: prazer de comer e som
 
@@ -92,9 +92,9 @@ Falta uma medição num PC fraco: sem ela, os valores são chute.
 
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
-| 37 | **As dicas mostram teclas de teclado** para quem usa controle | Detectar o último aparelho usado e mostrar o botão certo | `settings.gd:312` | M | código |
-| 38 | **Mira dura no controle**, sem vibração | Curva no analógico; vibração curta, com opção de desligar | `anteater.gd:286` | M | ver |
-| 39 | **Letras de 9 a 10 pixels** em 1280×720 | Tamanho mínimo maior; opção de tamanho do HUD | `hud.gd`, `objectives.gd` | M | ver |
+| 37 | **Feito** (22/12; falta testar com um controle de verdade). **As dicas mostram teclas de teclado** para quem usa controle | Detectar o último aparelho usado e mostrar o botão certo | `settings.gd:312` | M | código |
+| 38 | **Feito** (22/12; falta sentir com um controle de verdade). **Mira dura no controle**, sem vibração | Curva no analógico; vibração curta, com opção de desligar | `anteater.gd:286` | M | ver |
+| 39 | **Feito** (22/12; falta o Caio ver). **Letras de 9 a 10 pixels** em 1280×720 | Tamanho mínimo maior; opção de tamanho do HUD | `hud.gd`, `objectives.gd` | M | ver |
 
 ## Decisões do Caio
 

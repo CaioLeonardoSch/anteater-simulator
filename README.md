@@ -294,7 +294,7 @@ Em **Configurações**:
   rebatida (SSIL), neblina volumétrica e brilho do sol.
 - **Jogo:** sensibilidade do mouse e do controle, vibração, inverter eixo Y, campo de
   visão, balanço da câmera, cor do faro, dicas (Todas, Poucas ou Nenhuma),
-  mostrar ou esconder a interface (HUD).
+  mostrar ou esconder a interface (HUD) e o tamanho dela.
 - **Controles:** trocar qualquer tecla; Correr e Cavar como "segurar" ou
   "apertar uma vez".
 - **Áudio:** volume geral, música, efeitos e ambiente.
@@ -341,7 +341,7 @@ scenes/main.tscn         cena principal
 scripts/
   main.gd                estados do jogo (menu, jogando, pausa, árvore, fim)
   model_library.gd       troca automática pelos modelos de IA (.glb)
-  autoload/              Settings, GameState (habilidades/progresso), Sfx, DevTools
+  autoload/              Settings, Prompts (teclas e botões das dicas), GameState (habilidades/progresso), Sfx, DevTools
   world/                 terreno, trilhas, formigueiros, vegetação, capim, céu e sol
   ants/                  malhas das formigas, formigas de campo (calculadas na placa de vídeo), enxame e colônia
   player/                tamanduá em 1ª pessoa, focinho, patas e língua

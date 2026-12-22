@@ -108,6 +108,16 @@ var dig_cd := 0.0
 var near_exit := false
 var exit_progress := 0.0
 var _jump_request := false
+## Pulo apertado um pouco antes de tocar o chão: fica guardado este tempo (s).
+const JUMP_BUFFER := 0.12
+## Saindo de uma beirada, ainda dá para pular por este tempo (s).
+const JUMP_LATE := 0.1
+var _jump_buffer := 0.0
+## No ar por causa de um pulo (e não de uma beirada).
+var _jumped := false
+## Pouso: há quanto tempo foi (s) e a força dele (0 a 1).
+var _land_time := 10.0
+var _land_power := 0.0
 ## Velocidade do pulo pedido (o pulo normal ou o do Tremor).
 var _jump_speed := 0.0
 var _stomp_pending := false
@@ -328,14 +338,19 @@ func _physics_process(delta: float) -> void:
 	velocity.z = hv.z
 	if is_on_floor():
 		velocity.y = -0.5
-		if _jump_request:
-			# Pulo (o do Tremor: a pancada vem quando ele cai de volta no chão).
-			velocity.y = _jump_speed
 	else:
 		velocity.y -= GRAVITY * delta
+	if _jump_request:
+		# Pulo (o do Tremor: a pancada vem quando ele cai de volta no chão).
+		velocity.y = _jump_speed
+		_jumped = true
 	_jump_request = false
+	var fall := -velocity.y
 	move_and_slide()
 	if is_on_floor():
+		if _air_time > 0.2:
+			_land(fall)
+		_jumped = false
 		if _stomp_pending and _air_time > 0.12:
 			_stomp()
 		_air_time = 0.0
@@ -398,6 +413,10 @@ func _process(delta: float) -> void:
 	var gallop := _run_blend * bob_k
 	amp += 0.035 * gallop
 	_bob_offset = Vector3(sin(_bob * 0.5) * amp * 0.7, EYE_HEIGHT + absf(sin(_bob)) * amp, 0.0)
+	# Pouso: afunda depressa e volta devagar.
+	_land_time += delta
+	var dip := _land_time / 0.07 if _land_time < 0.07 else 1.0 - smoothstep(0.07, 0.3, _land_time)
+	_bob_offset.y -= maxf(dip, 0.0) * _land_power * 0.05 * bob_k
 	var feet := _step_from.lerp(_step_to, Engine.get_physics_interpolation_fraction())
 	_place_head(feet)
 	camera.rotation.z = sin(_bob * 0.5) * (amp * 0.25 + 0.014 * gallop)
@@ -428,6 +447,14 @@ func _process(delta: float) -> void:
 	world.follow_camera(camera.global_position)
 	swarm.cam_pos = camera.global_position
 	RenderingServer.global_shader_parameter_set("player_pos", feet)
+
+
+## Pouso: som abafado e uma leve afundada (veja _process), mais fortes de mais alto.
+func _land(fall: float) -> void:
+	_land_power = clampf(fall / 9.0, 0.0, 1.0)
+	_land_time = 0.0
+	if not _stomp_pending:
+		Sfx.play("step", -13.0 + 8.0 * _land_power, 0.75, 0.08, 4)
 
 
 ## Correr: segurando a tecla ou, com "Correr: Apertar" nas configurações,
@@ -965,7 +992,12 @@ func _update_abilities(delta: float) -> void:
 	else:
 		exit_progress = maxf(exit_progress - delta * 2.0, 0.0)
 	# Pulo: sobe nas pedras e sai dos buracos que cavou.
-	if controls_enabled and Input.is_action_just_pressed("jump") and is_on_floor() and not _is_digging():
+	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	if controls_enabled and Input.is_action_just_pressed("jump"):
+		_jump_buffer = JUMP_BUFFER
+	var can_jump := is_on_floor() or (not _jumped and _air_time < JUMP_LATE)
+	if _jump_buffer > 0.0 and can_jump and not _is_digging():
+		_jump_buffer = 0.0
 		_jump_request = true
 		_jump_speed = JUMP_SPEED
 		Sfx.play("step", -8.0, 0.85, 0.1, 4)

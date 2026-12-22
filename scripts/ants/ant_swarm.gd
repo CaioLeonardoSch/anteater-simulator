@@ -69,8 +69,12 @@ const WAKE_FLEE_DIST := 9.0
 const WANDER_RADIUS := 5.0
 ## Fugindo ou tonta, quem estava num tronco cai até o chão neste tempo (s).
 const DROP_TIME := 0.25
-## Enquanto cai, o contorno dos obstáculos a empurra no máximo a isto (m/s).
-const DROP_SIDE := 2.5
+## Quem está dentro de um arbusto ou de uma árvore (fugindo ou voltando) sai no
+## máximo a isto (m/s), sem pular para fora de uma vez.
+const OUT_SPEED := 3.0
+## Voltando para casa: depois de tanto tempo (s) rente a obstáculos, a formiga
+## desiste de contornar e vai reto (nenhuma fica presa num canto).
+const ROUND_MAX := 12.0
 ## Sobra (m) em volta da tampa ou da borda de uma câmara para decidir se uma
 ## formiga está longe dela (cobre os 4 cm para cada lado de _ground_up).
 const LIFT_MARGIN := 0.1
@@ -171,6 +175,9 @@ var _tilt_ver := PackedInt32Array()
 ## climb_fwd em AntField).
 var _bark := PackedVector3Array()
 var _bark_fwd := PackedVector3Array()
+## Voltando: por que lado contorna o obstáculo (-1 ou 1; 0 = caminho livre) e
+## há quanto tempo está rente a algum (s).
+var _round := PackedVector2Array()
 ## Caindo: de que altura acima do chão ela saiu (m) e quanto falta (1 a 0).
 var _drop := PackedVector2Array()
 ## Onde cada uma estava no passo anterior da física: o desenho fica entre ele e
@@ -376,6 +383,7 @@ func setup(w, col) -> void:
 	_bark.resize(CAPACITY)
 	_bark_fwd.resize(CAPACITY)
 	_drop.resize(CAPACITY)
+	_round.resize(CAPACITY)
 	_keep_step()
 	# Desenha depois do campo (a da mira usa o relógio dele, já deste quadro) e
 	# do tamanduá (o corte do que está fora da imagem usa a câmera deste quadro).
@@ -932,8 +940,8 @@ func _update_free(i: int, delta: float) -> void:
 	var p2 := Vector2(pos[i].x, pos[i].z) + v * delta
 	# Contorna arbustos, árvores, cupinzeiros e lagoas (pedras e troncos ela sobe).
 	var pv := _avoid(p2, v)
-	# Largando o tronco, sai de dentro do obstáculo aos poucos, sem pular para o lado.
-	p2 = Vector2(pv.x, pv.y) if _drop[i].y <= 0.0 else p2.move_toward(Vector2(pv.x, pv.y), DROP_SIDE * delta)
+	# De dentro do obstáculo (largando o tronco, no arbusto da trilha), sai aos poucos.
+	p2 = Vector2(pos[i].x, pos[i].z).move_toward(Vector2(pv.x, pv.y), OUT_SPEED * delta)
 	v = Vector2(pv.z, pv.w)
 	var limit: float = world.walk_limit(p2) - 0.3
 	if p2.length() > limit:
@@ -956,6 +964,7 @@ func _update_free(i: int, delta: float) -> void:
 
 func _start_return(i: int) -> void:
 	mode[i] = Mode.RETURN
+	_round[i] = Vector2.ZERO
 	if home[i] < 0 and trail_id[i] >= 0:
 		var t = trails[trail_id[i]]
 		s[i] = t.closest_s(Vector2(pos[i].x, pos[i].z), s[i], 30.0)
@@ -986,8 +995,9 @@ func _update_return(i: int, delta: float) -> void:
 		else:
 			mode[i] = Mode.TRAIL
 		return
-	var v := to / dist * sp
-	p2 += v * delta
+	var was := p2
+	p2 = _step_home(i, p2, target, step, delta)
+	var v := (p2 - was) / delta
 	var y: float = _home_surface(i, p2.x, p2.y)
 	if kind[i] == TANAJURA:
 		y += 0.4
@@ -1012,8 +1022,9 @@ func _update_homing(i: int, delta: float) -> void:
 		vel[i] = (to / dist if dist > 0.001 else Vector2.RIGHT) * speed[i]
 		return
 	var sp := maxf(speed[i] * 2.4, 0.75)
-	var v := to / dist * sp
-	p2 += v * delta
+	var was := p2
+	p2 = _step_home(i, p2, center, sp * delta, delta)
+	var v := (p2 - was) / delta
 	pos[i] = Vector3(p2.x, _home_surface(i, p2.x, p2.y), p2.y)
 	yaw[i] = lerp_angle(yaw[i], atan2(-v.x, -v.y), minf(delta * 10.0, 1.0))
 	gait[i] += sp * delta / (SIZE[kind[i]] * 0.32)
@@ -1111,6 +1122,7 @@ func _update_stunned(i: int, delta: float) -> void:
 			var off := Vector2(pos[i].x - anchor[i].x, pos[i].z - anchor[i].z)
 			if off.length() > anchor[i].y * 0.92:
 				mode[i] = Mode.RETURN
+				_round[i] = Vector2.ZERO
 			else:
 				mode[i] = Mode.CHAMBER
 				vel[i] = -off.normalized() * speed[i]
@@ -1208,6 +1220,49 @@ func _avoid(p2: Vector2, v: Vector2) -> Vector4:
 			p2 = Vector2(o.x, o.y) + Vector2(dx, dz) / d * rr
 			v = v.slide(Vector2(dx, dz) / d)
 	return Vector4(p2.x, p2.y, v.x, v.y)
+
+
+## Um passo de `step` m para `target`, contornando arbustos, árvores,
+## cupinzeiros e lagoas, sempre pelo mesmo lado enquanto está rente a eles. Um
+## obstáculo com o alvo dentro (o arbusto da trilha dela) não conta.
+func _step_home(i: int, p2: Vector2, target: Vector2, step: float, delta: float) -> Vector2:
+	var next := p2.move_toward(target, step)
+	var way := _round[i]
+	var c := _ob_cell(next) if way.y < ROUND_MAX else -1
+	if c < 0:
+		return next
+	# Nada por perto (quase sempre).
+	if _ob_start[c] == _ob_start[c + 1]:
+		if way.x != 0.0:
+			_round[i].x = 0.0
+		return next
+	var last := -1
+	# Rente a dois que se encostam, o contorno de um pode dar no outro.
+	for _try in 3:
+		var hit := -1
+		for k in range(_ob_start[c], _ob_start[c + 1]):
+			var o := obstacles[_ob_list[k]]
+			var at := Vector2(o.x, o.y)
+			# (Meio centímetro de folga: rente não é dentro.)
+			var rr := o.z + 0.095
+			if _ob_list[k] != last and next.distance_squared_to(at) < rr * rr \
+					and target.distance_squared_to(at) > (o.z + 0.1) * (o.z + 0.1):
+				hit = _ob_list[k]
+				break
+		if hit < 0:
+			break
+		last = hit
+		var o := obstacles[hit]
+		var at := Vector2(o.x, o.y)
+		var off := p2 - at
+		var side := off.orthogonal().normalized() if off.length_squared() > 0.000001 else Vector2.RIGHT
+		if way.x == 0.0:
+			way.x = 1.0 if side.dot(target - p2) >= 0.0 else -1.0
+		next = p2 + side * way.x * step
+		# Rente à borda; de dentro, sai aos poucos.
+		next = next.move_toward(at + (next - at).normalized() * (o.z + 0.1), OUT_SPEED * delta)
+	_round[i] = Vector2(way.x, way.y + delta) if last >= 0 else Vector2(0.0, way.y)
+	return next
 
 
 ## Monta a grade dos obstáculos (veja OB_CELL). Cada célula lista os

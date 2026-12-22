@@ -764,7 +764,7 @@ func _capture() -> void:
 		touch_fx.pop(TouchFx.DROPS, t_target)
 	if t_stuck.size() > 0:
 		GameState.count("licks_hit")
-		Sfx.play("slurp", -4.0, 1.0, 0.1)
+		Sfx.play_lick(-4.0)
 		# As vizinhas da que foi pega saem correndo (com Corrida nível 3, não).
 		if not GameState.insects_calm():
 			swarm.scare(t_target, SCARE_RADIUS)
@@ -794,7 +794,7 @@ func _capture_hole() -> void:
 		print("OLHEIRO puxou ", t_stuck.size())
 	if t_stuck.size() > 0:
 		GameState.count("licks_hit")
-		Sfx.play("slurp", -3.0, 0.9, 0.1)
+		Sfx.play_lick(-3.0, 0.9)
 
 
 ## Olheiro: procura o buraco para onde a mira aponta (um olheiro do monte ou
@@ -899,7 +899,7 @@ func _swallow() -> void:
 		# A de chapéu de Natal veio na língua: conta como achada, mesmo que
 		# tenha sido pega de longe (collectible_ants.gd só olha até 3,5 m).
 		GameState.collect("noel")
-	Sfx.play("munch", -3.0 + minf(n, 8) * 0.5, 1.0, 0.1, 3)
+	Sfx.play_swallow(n)
 	if taj > 0:
 		Sfx.play("frenzy", -2.0)
 	if queens > 0:

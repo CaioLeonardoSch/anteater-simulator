@@ -84,8 +84,11 @@ def fade(x, fin=0.003, fout=0.02):
     return x
 
 
-def save(name, x, peak=0.85, loop=False):
-    x = normalize(np.asarray(x, dtype=np.float64), peak)
+def save(name, x, peak=0.85, loop=False, gain=None):
+    """Com `gain`, multiplica em vez de ajustar pelo pico (sons que tocam juntos
+    e precisam manter a proporção entre si)."""
+    x = np.asarray(x, dtype=np.float64)
+    x = normalize(x, peak) if gain is None else x * gain
     if not loop:
         x = fade(x)
     data = (np.clip(x, -1, 1) * 32767).astype(np.int16)
@@ -437,6 +440,41 @@ def sfx_flutter():
     return fast_lowpass(x * env, 1500)
 
 
+def sfx_snaps(pops):
+    """Estalinhos da lambida grande: `pops` casquinhas quebrando, espalhadas."""
+    dur = 0.2 + pops * 0.035
+    out = np.zeros(int(SR * (dur + 0.06)))
+    for k in range(pops):
+        n = int(SR * 0.045)
+        crack = bandpass(noise(n), 900, 3200) * env_ad(n, 0.0008, 0.004)
+        body = tone(rng.uniform(700, 1500), 0.045, ((1, 1.0),), 0.007, 0.0008) * 0.5
+        at = dur * (k + rng.uniform(0.0, 0.8)) / pops
+        place(out, (crack + body) * rng.uniform(0.5, 1.0), at)
+    return out
+
+
+# Sons com semente própria: refazer ou mudar um não muda os
+# outros. Nome: (semente, função que gera, opções de save).
+OWN_SEED = {
+    "snaps_a_1": (401, lambda: sfx_snaps(4), {"peak": 0.6}),
+    "snaps_a_2": (402, lambda: sfx_snaps(4), {"peak": 0.6}),
+    "snaps_b_1": (701, lambda: sfx_snaps(7), {"peak": 0.6}),
+    "snaps_b_2": (702, lambda: sfx_snaps(7), {"peak": 0.6}),
+    "snaps_c_1": (1101, lambda: sfx_snaps(11), {"peak": 0.6}),
+    "snaps_c_2": (1102, lambda: sfx_snaps(11), {"peak": 0.6}),
+    "flutter": (1234, sfx_flutter, {"peak": 0.6}),
+}
+
+
+def save_own(name):
+    global rng
+    seed, fn, options = OWN_SEED[name]
+    before = rng
+    rng = np.random.default_rng(seed)
+    save(name, fn(), **options)
+    rng = before
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     save("tongue", sfx_tongue())
@@ -467,7 +505,8 @@ def main():
     # Sons novos sempre no fim: assim os anteriores continuam idênticos.
     save("growl", sfx_growl(), 0.8)
     save("crack", sfx_crack(), 0.85)
-    save("flutter", sfx_flutter(), 0.6)
+    for name in OWN_SEED:
+        save_own(name)
     print("sons gerados em", os.path.abspath(OUT))
 
 
@@ -477,7 +516,9 @@ if __name__ == "__main__":
         # Só alguns sons: python3 tools/gen_audio.py flutter
         os.makedirs(OUT, exist_ok=True)
         for name in sys.argv[1:]:
-            fn = globals().get("sfx_" + name)
-            save(name, fn(), 0.6) if name == "flutter" else save(name, fn())
+            if name in OWN_SEED:
+                save_own(name)
+            else:
+                save(name, globals()["sfx_" + name]())
     else:
         main()

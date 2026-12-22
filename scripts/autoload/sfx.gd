@@ -11,6 +11,16 @@ const LONG_SOUND := 0.85
 ## mesmo quadro só somam volume.
 const SAME_SOUND_GAP := 0.05
 
+## Sequência de lambidas certeiras: cada uma sobe o tom um pouco, até o teto
+## (em semitons). Sem acertar nada por LICK_PAUSE segundos, volta ao normal.
+const LICK_STEP := 0.5
+const LICK_TOP := 4.0
+const LICK_PAUSE := 1.6
+## Lambida grande: a partir de quantas formigas entram estalinhos (poucos,
+## médios, muitos) e em que volume. No máximo um toque destes a cada SNAPS_GAP segundos.
+const SNAPS := {28: ["snaps_c", 0.0], 14: ["snaps_b", -2.0], 6: ["snaps_a", -5.0]}
+const SNAPS_GAP := 0.5
+
 var _streams: Dictionary = {}
 ## Na ordem em que tocaram: o primeiro é o mais antigo.
 var _pool: Array[AudioStreamPlayer] = []
@@ -20,6 +30,9 @@ var _last_play: Dictionary = {}
 var _last_same: Dictionary = {}
 var _last_variant: Dictionary = {}
 var _quitting := false
+var _lick_count := 0
+var _last_lick := -100.0
+var _last_snaps := -100.0
 
 
 func _ready() -> void:
@@ -137,6 +150,38 @@ func play(sound: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitte
 	p.volume_db = volume_db
 	p.pitch_scale = maxf(0.05, pitch + randf_range(-pitch_jitter, pitch_jitter))
 	p.play()
+
+
+## A língua pegou alguma coisa (o tom sobe com a sequência).
+func play_lick(volume_db: float, pitch: float = 1.0) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	_lick_count = _lick_count + 1 if now - _last_lick < LICK_PAUSE else 0
+	_last_lick = now
+	# Subindo, quase sem sorteio (senão a subida some nele); no teto, varia de
+	# novo, para não virar a mesma nota sem parar.
+	play("slurp", volume_db, pitch * _lick_pitch(), 0.07 if _at_top() else 0.02)
+
+
+## Engoliu `n` formigas: a mordida acompanha a sequência e a grande estala.
+func play_swallow(n: int) -> void:
+	play("munch", -3.0 + minf(n, 8) * 0.5, _lick_pitch(), 0.07 if _at_top() else 0.03, 3)
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last_snaps < SNAPS_GAP:
+		return
+	for least: int in SNAPS:
+		if n >= least:
+			_last_snaps = now
+			# Numa sequência longa eles vão ficando mais baixos, para não cansar.
+			play(SNAPS[least][0], SNAPS[least][1] - minf(_lick_count, 6), 1.0, 0.1, 2)
+			return
+
+
+func _at_top() -> bool:
+	return _lick_count * LICK_STEP >= LICK_TOP
+
+
+func _lick_pitch() -> float:
+	return pow(2.0, minf(_lick_count * LICK_STEP, LICK_TOP) / 12.0)
 
 
 func start_ambience() -> void:

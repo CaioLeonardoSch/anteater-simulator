@@ -1170,6 +1170,8 @@ func _load_record() -> void:
 
 
 func _save_record() -> void:
+	if DevTools.recado != "":
+		return
 	var cfg := ConfigFile.new()
 	cfg.load(RECORD_PATH)
 	cfg.set_value("records", "best_time_%d" % GOAL, best_time)
@@ -1311,7 +1313,7 @@ func slot_summary(s: int) -> Dictionary:
 
 
 func write_saved_game(data: Dictionary) -> void:
-	if DevTools.autoplay and not DevTools.args.has("allow-save"):
+	if DevTools.recado != "" or (DevTools.autoplay and not DevTools.args.has("allow-save")):
 		return
 	data["saved_at"] = Time.get_unix_time_from_system()
 	_save_record()
@@ -1332,6 +1334,8 @@ func read_saved_game(s: int = -1) -> Dictionary:
 
 
 func delete_saved_game(s: int = -1) -> void:
+	if DevTools.recado != "":
+		return
 	var path := save_path(s)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

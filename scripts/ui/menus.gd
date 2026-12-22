@@ -468,7 +468,7 @@ func _start_rebind(action: String) -> void:
 
 ## Esperando uma tecla nova: a próxima tecla ou botão do mouse vira a tecla da ação.
 func _input(event: InputEvent) -> void:
-	if _rebinding == "" or not visible:
+	if _rebinding == "" or not visible or Recados.is_open:
 		return
 	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) \
 		or (event is InputEventMouseButton and event.pressed

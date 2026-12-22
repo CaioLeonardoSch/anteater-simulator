@@ -33,6 +33,11 @@ __pycache__/
 /tests_tmp/
 *.tmp
 
+# ---- Recados do F1 (so no seu PC; ver recados/LEIA-ME.md) ----
+/recados/*
+!/recados/.gdignore
+!/recados/LEIA-ME.md
+
 # ---- Sistema e editores ----
 .DS_Store
 Thumbs.db

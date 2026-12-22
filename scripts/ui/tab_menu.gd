@@ -106,7 +106,7 @@ func show_page(which: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or Recados.is_open:
 		return
 	var to := -1
 	if event is InputEventKey and event.pressed and not event.echo:

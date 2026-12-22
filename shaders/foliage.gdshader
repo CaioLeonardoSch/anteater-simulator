@@ -37,6 +37,11 @@ void vertex() {
 }
 
 void fragment() {
+	// A normal dos cartões aponta para fora da copa. Vistos por trás, o Godot a
+	// inverte e a folha recebe a luz do lado errado: desfaz a inversão.
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	// Com MSAA a beirada é pintada fora do cartão: trava o tom na faixa certa.
 	float fsh = clamp(vshade, 0.0, 1.0);
 	vec4 leaf = texture(leaf_tex, UV);

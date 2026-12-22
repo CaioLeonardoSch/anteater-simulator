@@ -18,8 +18,8 @@ e depois, e o Caio joga e aprova antes do próximo.
 |---|---|---|---|---|---|
 | 1 | **Feito** (22/12; falta conferir no Windows). **Jogo salvo sem proteção.** O arquivo é esvaziado antes de gravar; se a luz cair nessa hora, a partida some e aparece como "vazio" | Gravar num arquivo temporário, guardar uma cópia e usar a cópia se o principal falhar; avisar se não gravou. O mesmo em `save.cfg` | `game_state.gd:1317` | M | código |
 | 2 | **O mapa fechado escuta o controle.** `Y` põe e tira marcador, e os analógicos movem o mapa escondido | Só ouvir quando o mapa está mesmo na tela | `map_view.gd:217` | P | código |
-| 3 | **O pulo e a saída do Tremor são mudos.** Pedem `step.wav`, que não existe (só `step_1` a `step_4`) | Usar as variações; avisar no editor quando faltar um som | `anteater.gd:924`, `1036` | P | código |
-| 4 | **Clique perdido no começo.** O clique vale 0,3 s, mas a língua leva 0,71 s | Guardar um clique até a língua ficar livre | `anteater.gd:260` | P | código |
+| 3 | **Feito** (22/12). **O pulo e a saída do Tremor são mudos.** Pedem `step.wav`, que não existe (só `step_1` a `step_4`) | Usar as variações; avisar no editor quando faltar um som | `anteater.gd:924`, `1036` | P | código |
+| 4 | **Feito** (22/12). **Clique perdido no começo.** O clique vale 0,3 s, mas a língua leva 0,71 s | Guardar um clique até a língua ficar livre | `anteater.gd:260` | P | código |
 | 5 | **Som de comemoração cortado.** 14 tocadores em rodízio, sem olhar se o som acabou; vários "plim" iguais juntos | Usar um livre primeiro, reservar alguns para os sons longos, não empilhar o mesmo som, limitador no volume geral | `sfx.gd:71` | P | código |
 | 6 | **A tampa da câmara mal treme ao cavar**: erro na conta (o passo é quase uma volta inteira) | Tremor por tempo, crescendo; som junto com a batida das patas | `nest.gd:621` | P | código |
 | 7 | **Menus com controle travam:** `B` não volta, e o foco some depois de apagar um jogo | `B` volta em toda tela; devolver o foco; cancelar a troca de tecla ao sair | `main.gd:399`, `menus.gd:270` | P | código |
@@ -28,9 +28,9 @@ e depois, e o Caio joga e aprova antes do próximo.
 
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
-| 8 | **A câmera anda e gira só 60 vezes por segundo.** Num monitor de 120 ou 144 Hz o mundo vai aos pulinhos, mesmo com FPS alto | Girar a cada quadro e suavizar a posição entre os passos da física | `anteater.gd:263-338` | M | código |
+| 8 | **Feito** (22/12). **A câmera anda e gira só 60 vezes por segundo.** Num monitor de 120 ou 144 Hz o mundo vai aos pulinhos, mesmo com FPS alto | Girar a cada quadro e suavizar a posição entre os passos da física | `anteater.gd:263-338` | M | código |
 | 9 | **As formigas que fogem tremem** (60 vezes por segundo), ao lado das de trilha, que são lisas | O mesmo com as simuladas, depois do 8 | `ant_swarm.gd:1404` | M | código |
-| 10 | **A língua chega e espera** uns 80 ms parada antes de grudar | Ida mais curta (testar 0,14 e 0,18 s), sem mudar as lambidas por segundo; ponta desenhada a cada quadro | `anteater.gd:522-563` | M | ver |
+| 10 | **Feito em parte** (22/12: a ponta já é desenhada a cada quadro; falta o tempo da ida). **A língua chega e espera** uns 80 ms parada antes de grudar | Ida mais curta (testar 0,14 e 0,18 s), sem mudar as lambidas por segundo; ponta desenhada a cada quadro | `anteater.gd:522-563` | M | ver |
 | 11 | **O pulo falha** se apertado pouco antes do chão, e cai sem peso | Guardar o aperto 0,12 s, tolerar 0,1 s fora do chão; pouso com som e leve afundada | `anteater.gd:309-325` | P | ver |
 | 12 | **O tremor da câmera muda com o FPS** e não obedece à opção de balanço | Tremor suave de ritmo fixo, ligado à opção | `anteater.gd:379` | P | código |
 

@@ -612,6 +612,9 @@ andar entre ninhos, habilidades e jogo salvo) e boa parte da M3 (o Cerrado com
 8 formigueiros, os marcos, os objetivos e a árvore de habilidades). Falta
 acertar a duração com testes.
 
+Para a M4, os textos da página da Steam, as capturas, o vídeo, a arte e o passo
+a passo estão em [`pagina-steam.md`](pagina-steam.md) (proposta de 22/12/2026).
+
 ---
 
 ## 8. As versões jogáveis

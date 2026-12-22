@@ -1039,7 +1039,14 @@ func apply_graphics() -> void:
 		giant_mound.set_volumetric(Settings.volumetric_fog)
 	env.glow_enabled = Settings.glow
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sq == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [35.0, 55.0, 70.0, 90.0][sq]
+	# Na Baixa, 55 m: a clareira tem uns 50 e a sombra acabava no meio dela.
+	sun.directional_shadow_max_distance = [55.0, 55.0, 70.0, 90.0][sq]
+	sun.directional_shadow_split_1 = 0.16 if sq == 0 else 0.1
+	# Menos amostras só na Baixa: menos que isso deixa uma trama no chão, e mais
+	# que a média não se nota nem na Ultra. A penumbra (o tamanho do sol) fica em
+	# todas: sem ela o chão à sombra das copas escurece e perde o tom quente.
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW if sq == 0 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 	var atlas: int = [2048, 4096, 4096, 8192][sq]
 	if atlas != _shadow_atlas:
 		_shadow_atlas = atlas

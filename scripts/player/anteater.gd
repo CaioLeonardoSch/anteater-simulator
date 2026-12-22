@@ -535,7 +535,10 @@ func _lick_blocked() -> bool:
 
 func _update_tongue(delta: float) -> void:
 	lick_cooldown -= delta
-	_lick_click = maxf(_lick_click - delta, 0.0)
+	# Com a língua ocupada o clique fica guardado (um só): no começo ela leva
+	# 0,71 s, e um clique nesse tempo se perdia.
+	if t_state == Tongue.IDLE and lick_cooldown <= 0.0:
+		_lick_click = maxf(_lick_click - delta, 0.0)
 	_blocked_note = maxf(_blocked_note - delta, 0.0)
 	if t_state == Tongue.IDLE and lick_cooldown <= 0.0 and _wants_lick() and not _is_digging():
 		if _lick_blocked():

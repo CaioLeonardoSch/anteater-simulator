@@ -99,8 +99,6 @@ var ambience_volume: float = 1.0
 var gamepad_sensitivity: float = 1.0
 ## Vibração do controle.
 var gamepad_rumble: bool = true
-## O controle que está jogando (-1 = teclado e mouse).
-var _pad := -1
 ## Correr e Cavar: false = segurar a tecla, true = apertar uma vez para ligar.
 var run_toggle: bool = false
 var dig_toggle: bool = false
@@ -151,10 +149,6 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
-		_pad = event.device
-	elif event is InputEventKey or event is InputEventMouseButton:
-		_pad = -1
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: Key = event.keycode
 		if k == KEY_F11 or (k == KEY_ENTER and event.alt_pressed):
@@ -253,8 +247,8 @@ static func look_curve(stick: Vector2) -> Vector2:
 ## Vibra o controle, se é com ele que se está jogando: `weak` é o motor fino,
 ## `strong` o pesado (0 a 1), por `time` segundos.
 func rumble(weak: float, strong: float, time: float) -> void:
-	if gamepad_rumble and _pad >= 0:
-		Input.start_joy_vibration(_pad, weak, strong, time)
+	if gamepad_rumble and Prompts.pad:
+		Input.start_joy_vibration(Prompts.device, weak, strong, time)
 
 
 # ------------------------------------------------------------------ Teclas

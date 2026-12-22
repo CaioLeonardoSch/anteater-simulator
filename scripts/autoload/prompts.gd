@@ -30,6 +30,8 @@ const PLAYSTATION_NAMES := ["playstation", "dualshock", "dualsense", "ps3", "ps4
 
 ## O último aparelho usado foi um controle?
 var pad := false
+## Qual deles (é o que vibra).
+var device := 0
 var playstation := false
 var _held := {}
 var _mouse_path := 0.0
@@ -69,11 +71,12 @@ func _on_input(event: InputEvent) -> void:
 			_use(false)
 
 
-func _use(is_pad: bool, device: int = 0) -> void:
+func _use(is_pad: bool, id: int = 0) -> void:
 	_mouse_path = 0.0
 	var ps := playstation
 	if is_pad:
-		var joy := Input.get_joy_name(device).to_lower()
+		device = id
+		var joy := Input.get_joy_name(id).to_lower()
 		ps = PLAYSTATION_NAMES.any(func(n): return joy.contains(n))
 	if is_pad == pad and ps == playstation:
 		return
@@ -83,9 +86,9 @@ func _use(is_pad: bool, device: int = 0) -> void:
 
 
 ## O controle foi desligado: as dicas voltam para o teclado.
-func _on_joy_connection(device: int, connected: bool) -> void:
+func _on_joy_connection(which: int, connected: bool) -> void:
 	for id in _held.keys():
-		if id.x == device:
+		if id.x == which:
 			_held.erase(id)
 	if not connected and Input.get_connected_joypads().is_empty():
 		_use(false)

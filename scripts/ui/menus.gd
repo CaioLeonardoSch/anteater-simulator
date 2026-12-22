@@ -388,6 +388,7 @@ func _build_settings() -> Control:
 	g = _settings_page(stack)
 	_add_slider(g, "mouse_sensitivity", "Sensibilidade do mouse", 0.05, 0.6)
 	_add_slider(g, "gamepad_sensitivity", "Sensibilidade do controle", 0.3, 2.5)
+	_add_check(g, "gamepad_rumble", "Vibração do controle")
 	_add_check(g, "invert_y", "Inverter eixo Y")
 	_add_slider(g, "fov", "Campo de visão", 60.0, 100.0)
 	_add_slider(g, "camera_bob", "Balanço da câmera", 0.0, 1.0)

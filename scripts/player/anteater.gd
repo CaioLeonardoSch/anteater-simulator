@@ -412,7 +412,7 @@ func _process(delta: float) -> void:
 		return
 	if controls_enabled:
 		# Olhar com o controle (o mouse vira em _unhandled_input).
-		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		var look := Settings.look_curve(Input.get_vector("look_left", "look_right", "look_up", "look_down"))
 		var gs := Settings.gamepad_sensitivity
 		var inv := -1.0 if Settings.invert_y else 1.0
 		yaw -= look.x * delta * 2.6 * gs
@@ -472,6 +472,8 @@ func _land(fall: float) -> void:
 	_land_time = 0.0
 	if not _stomp_pending:
 		Sfx.play("step", -13.0 + 8.0 * _land_power, 0.75, 0.08, 4)
+		if _land_power > 0.35:
+			Settings.rumble(0.0, 0.4 * _land_power, 0.08)
 
 
 ## Correr: segurando a tecla ou, com "Correr: Apertar" nas configurações,
@@ -765,6 +767,7 @@ func _capture() -> void:
 	if t_stuck.size() > 0:
 		GameState.count("licks_hit")
 		Sfx.play_lick(-4.0)
+		Settings.rumble(0.25, 0.0, 0.05)
 		# As vizinhas da que foi pega saem correndo (com Corrida nível 3, não).
 		if not GameState.insects_calm():
 			swarm.scare(t_target, SCARE_RADIUS)
@@ -795,6 +798,7 @@ func _capture_hole() -> void:
 	if t_stuck.size() > 0:
 		GameState.count("licks_hit")
 		Sfx.play_lick(-3.0, 0.9)
+		Settings.rumble(0.25, 0.0, 0.05)
 
 
 ## Olheiro: procura o buraco para onde a mira aponta (um olheiro do monte ou
@@ -900,6 +904,8 @@ func _swallow() -> void:
 		# tenha sido pega de longe (collectible_ants.gd só olha até 3,5 m).
 		GameState.collect("noel")
 	Sfx.play_swallow(n)
+	if n >= 14:
+		Settings.rumble(0.35, 0.15, 0.09)
 	if taj > 0:
 		Sfx.play("frenzy", -2.0)
 	if queens > 0:
@@ -990,6 +996,7 @@ func _update_abilities(delta: float) -> void:
 		dig_progress += delta / GameState.dig_time()
 		if _paw_hit(delta):
 			Sfx.play("dig", -6.0, 1.0, 0.2)
+			Settings.rumble(0.3, 0.15, 0.06)
 			var at := aim + _paw_side()
 			var y: float = world.ground_height(at.x, at.y) + dig_nest.cap_lift(dig_chamber, at)
 			touch_fx.pop(TouchFx.CLODS, Vector3(at.x, y + 0.03, at.y), yaw)
@@ -1004,6 +1011,7 @@ func _update_abilities(delta: float) -> void:
 			_dig_latch = false
 			shake = 0.5
 			Sfx.play("burst", -2.0)
+			Settings.rumble(0.5, 0.6, 0.22)
 			dug.emit(opened_nest, opened_chamber, released)
 	elif dig_progress > 0.0:
 		dig_progress = maxf(dig_progress - delta * 2.0, 0.0)
@@ -1017,6 +1025,7 @@ func _update_abilities(delta: float) -> void:
 		exit_progress += delta / 1.6
 		if _paw_hit(delta):
 			Sfx.play("dig", -5.0, 0.8, 0.2)
+			Settings.rumble(0.3, 0.2, 0.06)
 			var side := _paw_side()
 			touch_fx.pop(TouchFx.CHIPS, camera.global_position - camera.global_basis.z * 0.9 \
 				+ Vector3(side.x, -0.1, side.y), yaw)
@@ -1025,6 +1034,7 @@ func _update_abilities(delta: float) -> void:
 			world.break_exit()
 			shake = 0.9
 			Sfx.play("crack", 0.0)
+			Settings.rumble(0.6, 0.9, 0.35)
 			exit_broken.emit()
 	else:
 		exit_progress = maxf(exit_progress - delta * 2.0, 0.0)
@@ -1160,6 +1170,7 @@ func _stomp() -> void:
 	shake = 1.0
 	_tremor_anim = 1.0
 	Sfx.play("tremor", 0.0)
+	Settings.rumble(0.5, 0.9, 0.3)
 	_dust_ring(GameState.tremor_radius())
 	tremor_used.emit(n)
 

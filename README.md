@@ -292,7 +292,7 @@ Em **Configurações**:
 - **Gráficos:** um preset ajusta tudo de uma vez, ou ajuste item por item:
   sombras, capim, suavização (FXAA, SMAA, MSAA, MSAA 2x + SMAA ou TAA), sombra de contato (SSAO), luz
   rebatida (SSIL), neblina volumétrica e brilho do sol.
-- **Jogo:** sensibilidade do mouse e do controle, inverter eixo Y, campo de
+- **Jogo:** sensibilidade do mouse e do controle, vibração, inverter eixo Y, campo de
   visão, balanço da câmera, cor do faro, dicas (Todas, Poucas ou Nenhuma),
   mostrar ou esconder a interface (HUD).
 - **Controles:** trocar qualquer tecla; Correr e Cavar como "segurar" ou

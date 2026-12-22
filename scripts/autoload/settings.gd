@@ -93,6 +93,10 @@ var sfx_volume: float = 1.0
 var ambience_volume: float = 1.0
 ## Sensibilidade do analógico direito (câmera no controle).
 var gamepad_sensitivity: float = 1.0
+## Vibração do controle.
+var gamepad_rumble: bool = true
+## O controle que está jogando (-1 = teclado e mouse).
+var _pad := -1
 ## Correr e Cavar: false = segurar a tecla, true = apertar uma vez para ligar.
 var run_toggle: bool = false
 var dig_toggle: bool = false
@@ -141,6 +145,10 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		_pad = event.device
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_pad = -1
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: Key = event.keycode
 		if k == KEY_F11 or (k == KEY_ENTER and event.alt_pressed):
@@ -180,8 +188,10 @@ func _setup_input_map() -> void:
 	_bind_joy("skill_tree", JOY_BUTTON_BACK)
 	_bind_joy("objective", JOY_BUTTON_Y)
 	_bind_joy("pause", JOY_BUTTON_START)
+	# A mira começa mais perto do centro do analógico: a curva de look_curve já
+	# deixa esse começo bem lento.
 	for a in ["look_left", "look_right", "look_up", "look_down"]:
-		_ensure_action(a)
+		InputMap.add_action(a, 0.12)
 	_add_event("look_left", _axis_event(JOY_AXIS_RIGHT_X, -1.0))
 	_add_event("look_right", _axis_event(JOY_AXIS_RIGHT_X, 1.0))
 	_add_event("look_up", _axis_event(JOY_AXIS_RIGHT_Y, -1.0))
@@ -226,6 +236,19 @@ func _axis_event(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 
 func _bind_axis(action: String, axis: JoyAxis, value: float) -> void:
 	_add_event(action, _axis_event(axis, value))
+
+
+## Curva da mira no analógico: devagar perto do centro, para acertar uma
+## formiga, e a mesma velocidade de sempre com ele todo empurrado.
+static func look_curve(stick: Vector2) -> Vector2:
+	return stick * pow(stick.length(), 0.8)
+
+
+## Vibra o controle, se é com ele que se está jogando: `weak` é o motor fino,
+## `strong` o pesado (0 a 1), por `time` segundos.
+func rumble(weak: float, strong: float, time: float) -> void:
+	if gamepad_rumble and _pad >= 0:
+		Input.start_joy_vibration(_pad, weak, strong, time)
 
 
 # ------------------------------------------------------------------ Teclas
@@ -397,6 +420,7 @@ func load_settings() -> void:
 	sfx_volume = float(cfg.get_value("audio", "sfx", sfx_volume))
 	ambience_volume = float(cfg.get_value("audio", "ambience", ambience_volume))
 	gamepad_sensitivity = clampf(float(cfg.get_value("input", "gamepad_sensitivity", gamepad_sensitivity)), 0.3, 2.5)
+	gamepad_rumble = bool(cfg.get_value("input", "gamepad_rumble", gamepad_rumble))
 	run_toggle = bool(cfg.get_value("input", "run_toggle", run_toggle))
 	dig_toggle = bool(cfg.get_value("input", "dig_toggle", dig_toggle))
 	show_hud = bool(cfg.get_value("game", "show_hud", show_hud))
@@ -453,6 +477,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "ambience", ambience_volume)
 	cfg.set_value("input", "gamepad_sensitivity", gamepad_sensitivity)
+	cfg.set_value("input", "gamepad_rumble", gamepad_rumble)
 	cfg.set_value("input", "run_toggle", run_toggle)
 	cfg.set_value("input", "dig_toggle", dig_toggle)
 	cfg.set_value("game", "show_hud", show_hud)

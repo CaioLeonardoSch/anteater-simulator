@@ -39,6 +39,7 @@ const ANTS_PER_POINT := 10
 const FRENZY_TIME := 6.0
 ## Segundos a mais por tanajura ou cogumelo comido com o Frenesi já ligado.
 const FRENZY_EXTRA := 3.0
+const SafeFile := preload("res://scripts/autoload/safe_file.gd")
 const RECORD_PATH := "user://save.cfg"
 ## Versões antigas tinham um jogo salvo só: ele vira o jogo 1.
 const OLD_SAVE_PATH := "user://jogo_salvo.json"
@@ -1160,7 +1161,7 @@ static func _num(v: float, decimals: int) -> String:
 
 func _load_record() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(RECORD_PATH) == OK:
+	if cfg.parse(SafeFile.read(RECORD_PATH, _record_ok)) == OK:
 		# O recorde é por versão do mapa: tempos de 1000 formigas não contam.
 		best_time = float(cfg.get_value("records", "best_time_%d" % goal, 0.0))
 		best_time_clock = float(cfg.get_value("records", "best_clock_%d" % goal, 0.0))
@@ -1175,14 +1176,18 @@ func _save_record() -> void:
 	if DevTools.peso > 0:
 		return
 	var cfg := ConfigFile.new()
-	cfg.load(RECORD_PATH)
+	cfg.parse(SafeFile.read(RECORD_PATH, _record_ok))
 	cfg.set_value("records", "best_time_%d" % goal, best_time)
 	cfg.set_value("records", "best_clock_%d" % goal, best_time_clock)
 	cfg.set_value("records", "best_splits_%d" % goal, best_splits)
 	cfg.set_value("lifetime", "totals", lifetime)
 	cfg.set_value("achievements", "unlocked", achievements)
 	cfg.set_value("collection", "found", collection_ever)
-	cfg.save(RECORD_PATH)
+	SafeFile.write(RECORD_PATH, cfg.encode_to_text(), _record_ok)
+
+
+static func _record_ok(text: String) -> bool:
+	return ConfigFile.new().parse(text) == OK and text.strip_edges() != ""
 
 
 func to_save() -> Dictionary:
@@ -1314,31 +1319,49 @@ func slot_summary(s: int) -> Dictionary:
 		"mode": String(st.get("mode", MODE_NORMAL))}
 
 
-func write_saved_game(data: Dictionary) -> void:
+## O arquivo existe, mas nem ele nem a cópia abrem. (Os de um mapa antigo não
+## contam: esses são como um espaço vazio.)
+func slot_broken(s: int) -> bool:
+	if not SafeFile.exists(save_path(s)) or has_saved_game(s):
+		return false
+	var d := _parse_save(FileAccess.get_file_as_string(save_path(s)))
+	return d.is_empty() or int(d.get("version", 0)) > SAVE_VERSION
+
+
+func any_slot_used() -> bool:
+	for s in range(1, SLOTS + 1):
+		if has_saved_game(s) or slot_broken(s):
+			return true
+	return false
+
+
+## Devolve false se não deu para salvar (disco cheio, pasta sem permissão).
+func write_saved_game(data: Dictionary) -> bool:
 	if (DevTools.autoplay and not DevTools.args.has("allow-save")) or DevTools.peso > 0:
-		return
+		return true
 	data["saved_at"] = Time.get_unix_time_from_system()
 	_save_record()
-	var f := FileAccess.open(save_path(), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data, "\t"))
+	return SafeFile.write(save_path(), JSON.stringify(data, "\t"), _save_ok)
 
 
 func read_saved_game(s: int = -1) -> Dictionary:
-	var path := save_path(s)
-	if not FileAccess.file_exists(path):
+	return _parse_save(SafeFile.read(save_path(s), _save_ok))
+
+
+static func _save_ok(text: String) -> bool:
+	return SAVE_VERSIONS_OK.has(int(_parse_save(text).get("version", 0)))
+
+
+## O jogo salvo do texto, ou {} se ele está cortado ou estragado.
+static func _parse_save(text: String) -> Dictionary:
+	var json := JSON.new()
+	if text == "" or json.parse(text) != OK or not json.data is Dictionary:
 		return {}
-	var txt := FileAccess.get_file_as_string(path)
-	var parsed = JSON.parse_string(txt)
-	if not parsed is Dictionary or not SAVE_VERSIONS_OK.has(int(parsed.get("version", 0))):
-		return {}
-	return parsed
+	return json.data
 
 
 func delete_saved_game(s: int = -1) -> void:
-	var path := save_path(s)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	SafeFile.remove(save_path(s))
 
 
 static func format_time(t: float) -> String:

@@ -365,7 +365,9 @@ Feito, seguindo as decisões:
    jogos salvos**. **Continuar** abre o mais recente; **Jogos salvos** mostra os
    três (insetos comidos, tempo, data) e deixa apagar um (com confirmação).
    Jogos salvos de versões com outro mapa não são carregados (os da clareira
-   de 120 m, com 18 formigueiros, também não).
+   de 120 m, com 18 formigueiros, também não). Cada gravação guarda uma cópia
+   da anterior: se o arquivo estragar, abre a cópia. Terminar a demo não apaga
+   o jogo salvo.
 9. **Configurações** em abas (Tela, Gráficos, Jogo, Controles, Áudio): janela,
    tela cheia ou tela cheia exclusiva, resolução, resolução do 3D, VSync, limite
    de FPS, sombras, capim, suavização, efeitos de luz, balanço da câmera, **cor
@@ -845,3 +847,5 @@ acertar a duração com testes.
 | 28/11/2026 | Modo Cupinzeiro: insetos e economia | — | 300 mil insetos para começar (um teste de peso diz o número final: 300 mil, 500 mil ou 1 milhão). A economia é a de hoje, sem mudanças até testar: os mesmos preços e marcos; só cai o cadeado de "Área 2", e entram Empinar, Sacudir e Rasgar, comprados na árvore |
 | 28/11/2026 | Modo Cupinzeiro: conteúdo | — | Uma área nova e maior (a clareira não é reaproveitada); na mata, tronco caído, árvore oca e ninho de papelão no galho (sem a correição); 12 colecionáveis, só coleção; o fim termina ali (a vista do topo, as estatísticas e a volta ao menu) |
 | 29/11/2026 | Modo Cupinzeiro: quantos insetos | 300 mil para começar, na proporção de hoje (no plano, 60 mil nas trilhas, 105 mil passeando e 135 mil nas câmaras); o teste de peso diria o número final (300 mil, 500 mil ou 1 milhão) | **300 mil**, na proporção **10/20/70**: 10% nas trilhas, 20% passeando e 70% morando nas câmaras. No teste de peso (seção 15 de [`modo-cupinzeiro.md`](modo-cupinzeiro.md)), os 300 mil ainda não chegam aos 60 quadros por segundo (de 4 a 40 no Média): pesa o processador, porque cada formiga confere todos os obstáculos do mapa. A recomendação de lá pede quatro consertos antes da B1 e uma nova medição |
+| 22/12/2026 | Fim da demo e jogo salvo | Quebrar o tronco apagava o jogo salvo | O jogo salvo fica, com a clareira limpa e o tronco esperando: dá para voltar e achar as fantasiadas que faltam. "Jogar de novo" pede um segundo clique, porque recomeça por cima dele |
+| 22/12/2026 | Proteção do jogo salvo | O arquivo era esvaziado antes de gravar; estragado, aparecia como "vazio" | Grava ao lado, confere e só então troca, guardando a versão anterior como cópia. Se nem a cópia abre, a tela diz "não foi possível abrir" e só deixa apagar. Se não der para salvar, um aviso aparece no canto |

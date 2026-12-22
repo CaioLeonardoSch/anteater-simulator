@@ -783,9 +783,9 @@ func _on_sniffed(n: int, capped: bool, nearest: float, chambers: int) -> void:
 	_compass.nests_until = now + 12.0 if GameState.sniff_nest_counts() else 0.0
 
 
-## Jogo salvo: só um ícone girando no canto.
-func show_saved() -> void:
-	_save.show_saved()
+## Jogo salvo: só um ícone girando no canto. Se não deu para salvar, avisa.
+func show_saved(ok: bool = true) -> void:
+	_save.show_saved(ok)
 
 
 ## Aviso grande (só no fim da clareira). `icon` é um ícone de Glyphs antes do
@@ -1273,31 +1273,46 @@ class SniffChip extends Control:
 			draw_string(nf, Vector2(x, base), chs, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UT.CREAM)
 
 
-## Jogo salvo: um anel dourado girando no canto, sem texto.
+## Jogo salvo: um anel dourado girando no canto, sem texto. Se não deu para
+## salvar, fica vermelho, parado, com um aviso do lado.
 class SaveIcon extends Control:
+	const UT := preload("res://scripts/ui/ui_theme.gd")
 	const SHOW := 2.2
+	const SHOW_FAILED := 8.0
+	const FAILED := "Não foi possível salvar"
 	var time := 0.0
+	var _full := SHOW
+	var _failed := false
 	var _spin := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		modulate.a = 0.0
 
-	func show_saved() -> void:
-		time = SHOW
+	func show_saved(ok: bool) -> void:
+		_failed = not ok
+		_full = SHOW if ok else SHOW_FAILED
+		time = _full
 
 	func _process(delta: float) -> void:
 		if time <= 0.0:
 			return
 		time = maxf(time - delta, 0.0)
-		_spin += delta * 5.0
-		modulate.a = clampf(time / 0.6, 0.0, 1.0) * clampf((SHOW - time) / 0.25, 0.0, 1.0)
+		if not _failed:
+			_spin += delta * 5.0
+		modulate.a = clampf(time / 0.6, 0.0, 1.0) * clampf((_full - time) / 0.25, 0.0, 1.0)
 		queue_redraw()
 
 	func _draw() -> void:
-		var gold := Color("e8b44f")
+		var gold := Color("ef8a6a") if _failed else Color("e8b44f")
 		var c := size * 0.5
 		var r := minf(size.x, size.y) * 0.5 - 2.0
+		if _failed:
+			var f: Font = UT.semi_font()
+			var w := f.get_string_size(FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			var at := Vector2(-w - 10.0, c.y + (f.get_ascent(17) - f.get_descent(17)) * 0.5)
+			draw_string_outline(f, at, FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0, 0, 0, 0.6))
+			draw_string(f, at, FAILED, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UT.CREAM)
 		draw_arc(c, r, 0, TAU, 40, Color(gold, 0.3), 2.0, true)
 		draw_arc(c, r, _spin, _spin + PI * 0.75, 20, gold, 2.0, true)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)]), gold)

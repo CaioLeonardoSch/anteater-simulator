@@ -173,7 +173,7 @@ func _build_title() -> Control:
 	var play := UiTheme.button("Jogar")
 	play.name = "Play"
 	play.pressed.connect(func():
-		if GameState.any_saved_game():
+		if GameState.any_slot_used():
 			_goto("slots", "title")
 		else:
 			slot_chosen.emit(1))
@@ -203,7 +203,7 @@ func _build_title() -> Control:
 func _update_title_buttons(cont: Button, play: Button) -> void:
 	var saved := GameState.any_saved_game()
 	cont.visible = saved
-	play.text = "Jogos salvos" if saved else "Jogar"
+	play.text = "Jogos salvos" if GameState.any_slot_used() else "Jogar"
 
 
 # ------------------------------------------------------------------ Jogos salvos
@@ -254,8 +254,12 @@ func _update_slots(rows: Array) -> void:
 		var info := GameState.slot_summary(slot)
 		del.set_meta("armed", false)
 		del.text = "Apagar"
-		del.visible = not info.is_empty()
-		if info.is_empty():
+		var broken := GameState.slot_broken(slot)
+		del.visible = broken or not info.is_empty()
+		b.disabled = broken
+		if broken:
+			b.text = "  Jogo %d  ·  não foi possível abrir" % slot
+		elif info.is_empty():
 			b.text = "  Jogo %d  ·  vazio: começar um jogo novo" % slot
 		else:
 			var when := Time.get_datetime_dict_from_unix_time(int(info.saved_at) + _utc_offset())
@@ -600,7 +604,17 @@ func _build_end() -> Control:
 	h.add_theme_constant_override("separation", 18)
 	v.add_child(h)
 	var again := UiTheme.button("Jogar de novo", 280)
-	again.pressed.connect(func(): restart_pressed.emit())
+	# Recomeça no mesmo espaço, por cima do jogo salvo: pede um segundo clique.
+	again.pressed.connect(func():
+		if again.get_meta("armed", false):
+			restart_pressed.emit()
+			return
+		again.set_meta("armed", true)
+		again.text = "Apagar este jogo?"
+		get_tree().create_timer(3.0, true).timeout.connect(func():
+			if is_instance_valid(again):
+				again.set_meta("armed", false)
+				again.text = "Jogar de novo"))
 	h.add_child(again)
 	var menu := UiTheme.button("Menu principal", 280)
 	menu.pressed.connect(func(): main_menu_pressed.emit())

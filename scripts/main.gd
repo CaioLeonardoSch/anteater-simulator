@@ -382,7 +382,7 @@ func save_game() -> void:
 	if state == State.COMPLETE:
 		return
 	var gp := player.global_position
-	GameState.write_saved_game({
+	var ok := GameState.write_saved_game({
 		"version": GameState.SAVE_VERSION,
 		"state": GameState.to_save(),
 		"colony": colony.to_save(),
@@ -391,7 +391,7 @@ func save_game() -> void:
 		"mushrooms": world.mushrooms.to_save(),
 	})
 	if hud:
-		hud.show_saved()
+		hud.show_saved(ok)
 
 
 ## Pausa e árvore são tratadas em _input (antes da interface): assim o TAB
@@ -618,9 +618,11 @@ func _belly_growl() -> void:
 
 ## O tronco foi quebrado: a passagem para a área 2 está aberta (fim da demo).
 func _on_exit_broken() -> void:
+	# O jogo salvo fica, com o tronco ainda esperando as garras: dá para voltar
+	# à clareira (e achar as formigas fantasiadas que faltam).
+	save_game()
 	GameState.count("exit_broken")
 	state = State.COMPLETE
-	GameState.delete_saved_game()
 	player.controls_enabled = false
 	player.bot = false
 	Engine.time_scale = _base_time_scale * 0.35

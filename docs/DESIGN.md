@@ -861,3 +861,8 @@ acertar a duração com testes.
 | 22/12/2026 | Custo das formigas | Todas eram preparadas e enviadas à placa, mesmo fora da imagem | Só as que estão na imagem (as de perto, que fazem sombra, sempre). O movimento delas não mudou |
 | 22/12/2026 | Capim | Pé largo e quase preto, sem sombra; trocava de modelo em blocos de 16 m | Nasce fino e da cor do chão; o de perto faz sombra na Alta e na Ultra; troca em blocos de 8 m, a mais de 10 m de você |
 | 22/12/2026 | Sombra na Baixa | Acabava a 35 m, no meio da clareira | Vai até 55 m, com um filtro mais leve |
+| 22/12/2026 | Flores caídas do ipê-roxo | A mesma tinta da copa, forte demais no chão | Um rosa mais apagado, só no chão |
+| 22/12/2026 | Som de comer | Comer 8 ou 40 soava igual | O tom sobe meio semitom por lambida certeira, até quatro, e volta após 1,6 s sem acertar; a partir de 6 formigas, estalinhos. É só som, sem pontos |
+| 22/12/2026 | Música e ambiente | Uma volta de 22 s, sem parar | Quatro trechos de violão em ordem sorteada, com 10 a 25 s de pausa; pássaros e cigarras soltos; só vento e grilos em volta (32 s) |
+| 22/12/2026 | Patas das formigas | O pé escorregava uns 3/4 do caminho | O pé de apoio fica parado no chão; o passo segue a velocidade, até 9,5 por segundo (na fuga ainda escorrega um pouco) |
+| 22/12/2026 | Volta para casa | Atravessavam árvores e arbustos; fugindo de dentro de um, saltavam até 1,3 m | Contornam, sempre pelo mesmo lado; de dentro, saem a no máximo 3 m/s |

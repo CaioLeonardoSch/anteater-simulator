@@ -41,8 +41,8 @@ e depois, e o Caio joga e aprova antes do próximo.
 | 13 | **Feito** (22/12; falta ver na tela). **Pisca ao ser mirada ou espantada:** muda de tom (até 24%), de pose, e perde o brilho do faro | Levar o tom, a pose, o brilho e o lado da trilha junto | `ant_swarm.gd:516` | P | código |
 | 14 | **Feito** (22/12; falta ver na tela). **Moradoras enterradas na borda** das câmaras abertas do campo (borda de 10 cm, formiga de 5 cm) | Somar a borda à altura delas | `ant_swarm.gd:211` | M | código |
 | 15 | **Feito** (22/12; falta ver na tela). **Formiga na árvore despenca** até 1,4 m num passo, ou se solta da casca ao ser mirada | Queda de 0,25 s; manter a inclinação do tronco | `ant_swarm.gd:703` | M | código |
-| 16 | **Patas patinando:** o pé escorrega uns 2/3 do caminho | Perna mais aberta e passo no ritmo da velocidade real | `ant_anim.gdshaderinc`, `ant_swarm.gd` | P | ver |
-| 17 | **Voltando para casa atravessam árvore e arbusto** | Contornar, sem prender as que têm a trilha dentro do arbusto | `ant_swarm.gd:735-790` | M | código |
+| 16 | **Feito** (22/12; falta ver em movimento; escorregão na trilha 73% → 11%, fugindo 72% → 36%). **Patas patinando:** o pé escorrega uns 2/3 do caminho | Perna mais aberta e passo no ritmo da velocidade real | `ant_anim.gdshaderinc`, `ant_swarm.gd` | P | ver |
+| 17 | **Feito** (22/12; falta ver em movimento; passos dentro de obstáculo 4.149 → 11 em 90 s de fuga em massa, que ficou uns 0,6 ms mais cara). **Voltando para casa atravessam árvore e arbusto** | Contornar, sem prender as que têm a trilha dentro do arbusto | `ant_swarm.gd:735-790` | M | código |
 
 ## Etapa 4: desempenho do processador
 
@@ -84,9 +84,9 @@ Falta uma medição num PC fraco: sem ela, os valores são chute.
 | # | O que acontece hoje | O que fazer | Onde | Tam. | Prova |
 |---|---|---|---|---|---|
 | 33 | **Feito** (22/12; falta sentir no computador). **Errar não tem resposta**, e no acerto nada aparece no ponto do toque | Toque baixinho e grãos de terra no chão; respingo pequeno no acerto | `anteater.gd:655` | M | ver |
-| 34 | **Comer 8 ou 40 soa igual** | Tom subindo de leve na sequência; estalinhos na lambida grande. Sem multiplicador | `anteater.gd:797` | M | ver |
+| 34 | **Feito** (22/12; falta o Caio ouvir). **Comer 8 ou 40 soa igual** | Tom subindo de leve na sequência; estalinhos na lambida grande. Sem multiplicador | `anteater.gd:797` | M | ver |
 | 35 | **Feito** (22/12; falta sentir no computador). **Cavar não solta terra**, só no estouro final | Torrões a cada batida das patas | `dirt_fx.gd` | M | ver |
-| 36 | **Música e ambiente repetem a cada 22 s** (umas 52 vezes em 20 min) | Pássaros soltos, trechos de violão alternados com pausas | `sfx.gd:80`, `tools/gen_audio.py` | M | ver |
+| 36 | **Feito** (22/12; falta o Caio ouvir). **Música e ambiente repetem a cada 22 s** (umas 52 vezes em 20 min) | Pássaros soltos, trechos de violão alternados com pausas | `sfx.gd:80`, `tools/gen_audio.py` | M | ver |
 
 ## Etapa 8: controle e Steam Deck
 
